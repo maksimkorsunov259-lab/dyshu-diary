@@ -60,6 +60,14 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  file(baseline);expect(action('import-replace')).to_be_visible();action('import-replace').click();settings();restored=download();assert count(restored)==n
  if DY:
   legacy=json.loads(json.dumps(baseline));legacy['version']=3;file(legacy);action('import-replace').click();settings();assert download()['records']==baseline['records']
+  legacy['version']=1
+  del legacy['reminders']
+  for key in ['profiles','records','events','assessments','histories','guideDismissed']:
+   legacy[key]['previous-patient']=legacy[key].pop(next(iter(legacy[key])))
+  file(legacy);action('import-replace').click();settings()
+  migrated=download()
+  assert migrated['records']==legacy['records']
+  assert set(migrated['reminders'])==set(legacy['profiles'])
  # Removing the active and last diary leaves a usable empty profile and preserves other patients.
  for _ in range(n):
   active=header.input_value();p.locator('[data-family-delete-patient]').select_option(active);action('delete-patient').click();settings()
@@ -70,5 +78,8 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  file(baseline);expect(action('import-replace')).to_be_visible();action('import-replace').click();settings()
  # Check updates offline without deleting caches or records.
  p.evaluate('navigator.serviceWorker.ready');p.reload();ready();settings();c.set_offline(True);action('check-update').click();expect(p.locator('#'+prefix+'update-check-status')).to_contain_text('интернет');p.reload();ready();settings();assert count(download())==n
+ if DY:
+  for name in ['family-header.css','family-author.css']:
+   assert p.evaluate("async name => (await fetch(name)).ok",name)
  assert not errors,errors;c.close();b.close()
 print('PASS:',APP,'common four blocks and scoped patient selection, mobile/desktop, wrong-file rejection, cancel/merge/replace/delete with isolation, legacy backup and offline.')

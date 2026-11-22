@@ -761,7 +761,7 @@ function calculatePredicted({age,height,sex}){
  el('smart-name').addEventListener('change',()=>{el('smart-product').value='';syncSmartPicker();previewSettings();});
 
  // Calendar reminders contain no patient identifiers or measurements.
- function defaultReminders(){return {adult:{am:'08:00',pm:'21:00',id:crypto.randomUUID()},child:{am:'08:00',pm:'21:00',id:crypto.randomUUID()}};}
+ function defaultReminders(keys=['adult','child']){return Object.fromEntries(keys.map(key=>[key,{am:'08:00',pm:'21:00',id:crypto.randomUUID()}]));}
  let reminders=defaultReminders();
  function validReminder(r){return r&&typeof r==='object'&&['am','pm'].every(k=>typeof r[k]==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(r[k]))&&r.am!==r.pm&&typeof r.id==='string'&&/^[a-zA-Z0-9-]{1,80}$/.test(r.id);}
  let reminderPlanSignature='';
@@ -825,7 +825,7 @@ function calculatePredicted({age,height,sex}){
   for(const map of [profiles,histories,state.records,eventsByProfile,assessments,guideDismissed])Object.keys(map).forEach(k=>delete map[k]);
   reminders=s.reminders||defaultReminders();
   for(const key of Object.keys(s.profiles)){profiles[key]=s.profiles[key];histories[key]=s.histories[key];state.records[key]=s.records[key];eventsByProfile[key]=s.events[key];assessments[key]=s.assessments[key];guideDismissed[key]=s.guideDismissed?.[key]===true;}
-  if(!profiles[state.profile])state.profile=Object.keys(profiles)[0];assessmentSerial=Math.max(0,...Object.values(assessments).flat().map(a=>a.sequence));
+  if(!Object.hasOwn(profiles,state.profile))state.profile=Object.keys(profiles)[0];assessmentSerial=0;for(const rows of Object.values(assessments))for(const item of rows)assessmentSerial=Math.max(assessmentSerial,item.sequence);
  }
  let dataOrigin='settings',dataBusy=false;
  function renderData(){FamilyData.refresh(Object.keys(profiles).length,profiles[state.profile].label,Object.entries(profiles).map(([id,p])=>({id,label:p.label+(p.birth?' · '+shortDate(p.birth):'')})),state.profile);FamilyData.syncStorage?.();el('delete-patient').disabled=!storageReady||failedWrite;}
@@ -888,7 +888,7 @@ function calculatePredicted({age,height,sex}){
     aids.add(a.id);
    }
   }
-  s.reminders=s.reminders||defaultReminders();s.version=4;
+  s.reminders=s.reminders||defaultReminders(patientKeys);s.version=4;
   return s;
  }
  function downloadJSON(data,prefix){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=prefix+'-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
