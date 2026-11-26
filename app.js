@@ -205,12 +205,17 @@ function calculatePredicted({age,height,sex}){
  function predictedText(p){return p?.ok?`Должный ПСВ: ${p.value} л/мин · ${p.interpolated?'расчётное значение':'табличное значение'}`:'Должный ПСВ не рассчитан';}
  function renderPrediction(container,p){
   container.replaceChildren(text('p',predictedText(p)));
-  if(!p?.ok){container.append(text('p',p?.reason||'Укажите возраст, рост и таблицу по полу.','pf-sub'));return;}
-  container.append(text('p',`${publicReference(p.table)}. Возраст: ${number(p.age)}; рост: ${number(p.height)} см.`,'pf-sub'));
-  const details=document.createElement('details');details.append(text('summary','Как получено значение'));
-  details.append(text('p',p.interpolated?`Линейная интерполяция ${p.sex?'по возрасту и росту':'по росту'}: ${number(p.raw)} → ${p.value} л/мин. Округление до целого.`:'Точное совпадение с ячейкой таблицы.','pf-sub'));
-  details.append(text('p',p.anchors.map(a=>`${a.height} см${a.age!==undefined?', '+a.age+' лет':''}: ${a.value} л/мин`).join('; '),'pf-sub'));
-  details.append(text('p','Таблицы предоставлены врачом 03.10.2026; первоисточник не указан. С 15 лет используются полные таблицы. Значения вне диапазона не рассчитываются.','pf-sub'));
+  const details=document.createElement('details');
+  details.append(text('summary',p?.ok?'Как получено значение и какие источники использованы':'Источники таблиц ПСВ'));
+  if(p?.ok){
+   container.append(text('p',`${publicReference(p.table)}. Возраст: ${number(p.age)}; рост: ${number(p.height)} см.`,'pf-sub'));
+   details.append(text('p',p.interpolated?`Линейная интерполяция ${p.sex?'по возрасту и росту':'по росту'}: ${number(p.raw)} → ${p.value} л/мин. Округление до целого.`:'Точное совпадение с ячейкой таблицы.','pf-sub'));
+   details.append(text('p',p.anchors.map(a=>`${a.height} см${a.age!==undefined?', '+a.age+' лет':''}: ${a.value} л/мин`).join('; '),'pf-sub'));
+   details.append(text('p','За пределами таблицы расчёт недоступен.','pf-sub'));
+  }else{
+   container.append(text('p',p?.reason||'Укажите возраст, рост и таблицу по полу.','pf-sub'));
+  }
+  details.append(el('pef-sources').content.cloneNode(true));
   container.append(details);
  }
  function zone(value,c=config()){if(!base(c))return 'unknown';return value>=base(c)*c.green/100?'green':value>=base(c)*c.red/100?'yellow':'red';}
