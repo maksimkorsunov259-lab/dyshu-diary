@@ -36,11 +36,11 @@ const child=(question,labels)=>({question,options:choices(labels,[0,1,2,3])});
 const parent=question=>({question,options:choices(['Ни разу','1-3 дня','4-10 дней','11-18 дней','19-24 дней','Каждый день'],[5,4,3,2,1,0])});
 const controlContent={
  TRACK:{
-  source:'TRACK™ · AstraZeneca, 278650, 5/09 · оригинал American Lung Association · перевод на русский для приложения от 03.10.2026',
+  source:'TRACK™ (AstraZeneca, 278650, 5/09). Оригинал American Lung Association. Перевод на русский для приложения от 03.10.2026',
   url:'https://www.lung.org/getmedia/e1e8cd0e-4113-4aec-baaa-2b322266ca47/track#page=2',version:'TRACK-RU-translation-AZ2009-v1',
   translationNotice:'Перевод оригинального TRACK на русский язык для этого приложения. Валидация перевода не проводилась. Результат обсуждается с врачом.',
   eligibility:'Отвечает родитель или ухаживающий взрослый. Оригинал предназначен для детей от 12 месяцев до 5 лет с повторными эпизодами свистящего дыхания, одышки или кашля и назначением средств быстрого облегчения либо установленной астмой. Это не диагностический тест.',
-  copyright:'TRACK — товарный знак группы компаний AstraZeneca. © 2009 AstraZeneca LP. Все права защищены. 278650 · 5/09. Другие названия препаратов принадлежат соответствующим правообладателям; их производители не связаны с AstraZeneca и не заявляют о поддержке её продукции.',
+  copyright:'TRACK — товарный знак группы компаний AstraZeneca. © 2009 AstraZeneca LP. Все права защищены. 278650 (5/09). Другие названия препаратов принадлежат соответствующим правообладателям; их производители не связаны с AstraZeneca и не заявляют о поддержке её продукции.',
   questions:[
    {question:'За последние 4 недели как часто Вашего ребёнка беспокоили проблемы с дыханием, такие как свистящее дыхание, кашель или одышка?',options:choices(['Ни разу','Один или два раза','Один раз в неделю','Два или три раза в неделю','Четыре или более раз в неделю'],[20,15,10,5,0])},
    {question:'За последние 4 недели как часто Ваш ребёнок просыпался ночью из-за проблем с дыханием (свистящего дыхания, кашля, одышки)?',options:choices(['Ни разу','Один или два раза','Один раз в неделю','Два или три раза в неделю','Четыре или более раз в неделю'],[20,15,10,5,0])},
@@ -50,7 +50,7 @@ const controlContent={
   ]
  },
  ACT:{
-  source:'GSK · русская версия ACT · ноябрь 2024 · NP-GBL-ASU-WCNT-190001',
+  source:'GSK. Русская версия ACT, ноябрь 2024, NP-GBL-ASU-WCNT-190001',
   url:'https://www.asthmacontroltest.com/ru-ru/quiz/adult-quiz/',version:'ACT-RU-GSK2024-full-v2',
   copyright:'Asthma Control Test™ © QualityMetric Incorporated 2002, 2004, 2009. Все права защищены. Asthma Control Test — товарный знак QualityMetric. © 2024 Группа компаний GSK. Все права защищены.',
   questions:[
@@ -62,7 +62,7 @@ const controlContent={
   ]
  },
  CACT:{
-  source:'GSK · русская версия c-ACT · ноябрь 2024 · NP-GBL-ASU-WCNT-190001',
+  source:'GSK. Русская версия c-ACT, ноябрь 2024, NP-GBL-ASU-WCNT-190001',
   url:'https://www.asthmacontroltest.com/ru-ru/quiz/children-quiz/',version:'CACT-RU-GSK2024-full-v1',
   copyright:'Childhood Asthma Control Test © 2005 GlaxoSmithKline. © 2024 Группа компаний GSK. Все права защищены.',
   questions:[
@@ -175,7 +175,7 @@ function calculatePredicted({age,height,sex}){
  function inPeriod(r){return r.date>=day(state.days-1)&&r.date<=ending;}
  function sources(){return [...selected().map(r=>({...r,source:'pef',sourceId:r.date+'-'+r.slot})),...events().filter(inPeriod).map(r=>({...r,source:'event',sourceId:r.id}))];}
  function hasSymptoms(r){return symptomValues(r).some(v=>!['none','unknown'].includes(v));}
- const symptomText=r=>symptomValues(r).map(v=>symptoms[v]).join(' · ');
+ const symptomText=r=>symptomValues(r).map(v=>symptoms[v]).join(', ');
  const checkedValues=id=>[...el(id).querySelectorAll('input:checked')].map(input=>input.value);
  function setChoices(id,values){el(id).querySelectorAll('input').forEach(input=>input.checked=values.includes(input.value));}
  function administrations(){return sources().flatMap(r=>(r.meds||[]).map(m=>({...m,date:r.date,time:m.time||r.time||'',source:r.source,sourceId:r.sourceId})));}
@@ -183,11 +183,11 @@ function calculatePredicted({age,height,sex}){
   const list=[];
   for(const r of sources()){
    const item=(type,label,detail='',time=r.time||'')=>list.push({date:r.date,time,type,label,detail,source:r.source,sourceId:r.sourceId,slot:r.slot});
-   if(r.source==='pef')item('pef',`${r.slot==='am'?'Утро':'Вечер'} · ПСВ ${r.pef} л/мин`,`${contexts[r.context]}${r.note?' · '+r.note:''}`);
+   if(r.source==='pef')item('pef',`${r.slot==='am'?'Утро':'Вечер'}, ПСВ ${r.pef} л/мин`,`${contexts[r.context]}${r.note?', '+r.note:''}`);
    if(hasSymptoms(r))item('symptom',symptomText(r));
    else if(r.symptom==='none'&&r.source==='event')item('assessment','Жалоб нет — отметка пациента');
    if(r.night===true)item('night','Ночное пробуждение',`В ночь на ${shortDate(r.date)}`);
-   for(const m of r.meds||[])item('medicine',m.name,`${m.purpose==='maintenance'?'Плановый приём':'Для облегчения симптомов'} · ${m.amount||'количество не указано'}${m.product?' · '+m.product:''}`,m.time||r.time||'');
+   for(const m of r.meds||[])item('medicine',m.name,`${m.purpose==='maintenance'?'Плановый приём':'Для облегчения симптомов'}, ${m.amount||'количество не указано'}${m.product?', '+smartProductLabel(m.product):''}`,m.time||r.time||'');
    if(r.source==='event'&&kindValues(r).includes('infection'))item('infection','ОРВИ / инфекция — отметка пациента',r.note);
    if(r.source==='event'&&kindValues(r).includes('therapy'))item('therapy','Изменение назначенной терапии',r.note);
    if(r.source==='event'&&r.note&&(kindValues(r).includes('note')||!kindValues(r).some(k=>['infection','therapy'].includes(k))))item('note','Заметка',r.note);
@@ -202,7 +202,7 @@ function calculatePredicted({age,height,sex}){
  function basisLabel(c){return c.basis==='predicted'?'должного ПСВ по таблице':c.basis==='target'?'целевого ПСВ, одобренного врачом':'личного лучшего из прежнего назначения';}
  function observed(){return records().length?Math.max(...records().map(r=>r.pef)):'—';}
  function number(v){return Number(v.toFixed(2)).toLocaleString('ru-RU');}
- function predictedText(p){return p?.ok?`Должный ПСВ: ${p.value} л/мин · ${p.interpolated?'расчётное значение':'табличное значение'}`:'Должный ПСВ не рассчитан';}
+ function predictedText(p){return p?.ok?`Должный ПСВ: ${p.value} л/мин (${p.interpolated?'расчётное значение':'табличное значение'})`:'Должный ПСВ не рассчитан';}
  function renderPrediction(container,p){
   container.replaceChildren(text('p',predictedText(p)));
   const details=document.createElement('details');
@@ -275,7 +275,7 @@ function calculatePredicted({age,height,sex}){
  el('today-title').textContent=shortDate(today());
  el('range-end').value=ending;el('range-end-report').value=ending;
  renderPatientHeader();if(state.screen==='patients')renderPatients();if(state.screen==='data')renderData();
-  el('reference-summary').replaceChildren(text('p',`Лучший ПСВ в дневнике: ${observed()} л/мин`),text('p',predictedText(c.predicted),'pf-sub'),text('p',`Целевой ПСВ, одобренный врачом: ${c.target??'—'} л/мин`),text('p',`Зоны от ${basisLabel(c)} · с ${shortDate(c.from)}`,'pf-sub'));
+  el('reference-summary').replaceChildren(text('p',`Лучший ПСВ в дневнике: ${observed()} л/мин`),text('p',predictedText(c.predicted),'pf-sub'),text('p',`Целевой ПСВ, одобренный врачом: ${c.target??'—'} л/мин`),text('p',`Зоны от ${basisLabel(c)} с ${shortDate(c.from)}`,'pf-sub'));
   fillZones(el('zone-legend'),c);
   el('today').replaceChildren();
   for(const slot of ['am','pm']){const r=records().find(r=>r.date===today()&&r.slot===slot);const row=text('div','','pf-row pf-record');row.append(text('span',slot==='am'?'Утро':'Вечер'),text('strong',r?`${r.pef} л/мин`:'Не записано','pf-data'));el('today').append(row);}
@@ -284,14 +284,14 @@ function calculatePredicted({age,height,sex}){
   el('records').replaceChildren();
   for(const r of [...data].reverse()){
    const item=text('div','','pf-record');
-   if(r.attempts)item.append(text('p','Попытки: '+r.attempts.join(' / ')+' л/мин'+(attemptSpread(r.attempts)>40?' · Разница двух лучших >40 л/мин':''),'pf-sub'));
-   item.append(text('strong',`${shortDate(r.date)} · ${r.slot==='am'?'утро':'вечер'} · ${r.pef} л/мин`),text('p',symptomText(r)+(r.night?' · Ночное пробуждение':''),'pf-sub'),text('p',`${contexts[r.context]} · ${relievers[r.reliever]}`,'pf-sub'));
-   for(const m of r.meds||[])item.append(text('p',`${m.name}${m.product?' · '+m.product:''} · ${m.purpose==='maintenance'?'плановый приём':'для облегчения симптомов'} · ${m.amount||'количество не указано'} · ${m.time||'время не указано'}`,'pf-sub'));
+   if(r.attempts)item.append(text('p','Попытки: '+r.attempts.join(' / ')+' л/мин'+(attemptSpread(r.attempts)>40?'; разница двух лучших >40 л/мин':''),'pf-sub'));
+   item.append(text('strong',`${shortDate(r.date)}, ${r.slot==='am'?'утро':'вечер'}, ${r.pef} л/мин`),text('p',symptomText(r)+(r.night?'. Ночное пробуждение':''),'pf-sub'),text('p',`${contexts[r.context]}, ${relievers[r.reliever]}`,'pf-sub'));
+   for(const m of r.meds||[])item.append(text('p',`${m.name}${m.product?', '+smartProductLabel(m.product):''}, ${m.purpose==='maintenance'?'плановый приём':'для облегчения симптомов'}, ${m.amount||'количество не указано'} ${m.time||'время не указано'}`,'pf-sub'));
    if(r.note)item.append(text('p',r.note,'pf-sub'));el('records').append(item);
   }
   for(const r of events().filter(inPeriod).sort((a,b)=>b.date.localeCompare(a.date)||b.time.localeCompare(a.time))){
-   const item=text('div','','pf-record');item.append(text('strong',`${shortDate(r.date)} · ${r.time} · отдельное событие`));
-   for(const t of timelineItems().filter(t=>t.source==='event'&&t.sourceId===r.id))item.append(text('p',`${t.label}${t.detail?' · '+t.detail:''}`,'pf-sub'));el('records').append(item);
+   const item=text('div','','pf-record');item.append(text('strong',`${shortDate(r.date)} ${r.time} (отдельное событие)`));
+   for(const t of timelineItems().filter(t=>t.source==='event'&&t.sourceId===r.id))item.append(text('p',`${t.label}${t.detail?', '+t.detail:''}`,'pf-sub'));el('records').append(item);
   }
   renderTimeline();
   draw();
@@ -335,7 +335,7 @@ function calculatePredicted({age,height,sex}){
  function renderReport(data,complete){
   renderControlReport();
   const current=config();renderPrediction(el('report-reference'),current.predicted);
-  el('report-reference').append(text('p',`Ориентир врача: ${current.target??'—'} л/мин${current.targetMode==='table'?' · принят из таблицы':''}. Подтверждённый личный лучший: ${current.confirmed??'—'} л/мин.`, 'pf-sub'));
+  el('report-reference').append(text('p',`Ориентир врача: ${current.target??'—'} л/мин${current.targetMode==='table'?' (принят из таблицы)':''}. Подтверждённый личный лучший: ${current.confirmed??'—'} л/мин.`, 'pf-sub'));
   const all=sources(),meds=administrations(),unique=rows=>new Set(rows.map(r=>r.date)).size;
   const symptomsKnown=all.filter(r=>r.symptom&&r.symptom!=='unknown'||r.night===true);
   const nightsKnown=all.filter(r=>typeof r.night==='boolean');
@@ -352,17 +352,17 @@ function calculatePredicted({age,height,sex}){
   metric('maintenance','Плановых применений',String(maintenance.length));
   summary.append(text('p',`Самочувствие отмечено в ${unique(symptomsKnown)} из ${state.days} дней; ночные симптомы — в ${unique(nightsKnown)} из ${state.days}. Числа отражают только записи, а не доказанное отсутствие событий в остальные дни.`,'pf-sub'));
   if(unspecified.length)summary.append(text('p',`Ещё ${unspecified.length} отметок «использовал» без названия и числа применений; в счётчик применений не включены.`,'pf-sub'));
-  for(const slot of ['am','pm']){const values=data.filter(r=>r.slot===slot);summary.append(text('p',`${slot==='am'?'Утро':'Вечер'}: ${values.length?values[0].pef+' → '+values.at(-1).pef+' л/мин':'нет данных'} · первая → последняя запись`,'pf-sub'));}
+  for(const slot of ['am','pm']){const values=data.filter(r=>r.slot===slot);summary.append(text('p',`${slot==='am'?'Утро':'Вечер'}: ${values.length?values[0].pef+' → '+values.at(-1).pef+' л/мин':'нет данных'} (от первой записи к последней)`,'pf-sub'));}
   renderBaselineReport();
   const medSummary=el('med-summary');medSummary.replaceChildren();const grouped=new Map();
-  for(const m of meds){const key=JSON.stringify([m.key,m.name,m.product||'']);if(!grouped.has(key))grouped.set(key,{name:m.name,product:m.product,maintenance:0,rescue:0});grouped.get(key)[m.purpose]++;}
-  for(const g of grouped.values()){const row=text('div','','pf-record');row.append(text('strong',g.name),text('p',g.product||'Дозировка / устройство не указаны','pf-sub'),text('p',`Плановых: ${g.maintenance} · для облегчения: ${g.rescue}`));medSummary.append(row);}
+  for(const m of meds){const product=smartProductLabel(m.product)||'';const key=JSON.stringify([m.key,m.name,product]);if(!grouped.has(key))grouped.set(key,{name:m.name,product,maintenance:0,rescue:0});grouped.get(key)[m.purpose]++;}
+  for(const g of grouped.values()){const row=text('div','','pf-record');row.append(text('strong',g.name),text('p',g.product||'Дозировка / устройство не указаны','pf-sub'),text('p',`Плановых: ${g.maintenance}, для облегчения: ${g.rescue}`));medSummary.append(row);}
   if(!meds.length)medSummary.append(text('p','Применения конкретных препаратов не записаны.','pf-sub'));
   medSummary.append(text('p','Считаются применения, не суммарные дозы. Количество и единицы — в подробных записях.','pf-sub'));
   const qualityRows=data.filter(r=>Array.isArray(r.attempts)&&attemptSpread(r.attempts)>40);
   if(qualityRows.length)summary.append(text('p','Расхождение двух лучших попыток >40 л/мин: '+qualityRows.map(r=>shortDate(r.date)+' '+(r.slot==='am'?'утро':'вечер')+' ('+attemptSpread(r.attempts)+' л/мин)').join('; ')+'. Проверьте технику вместе с врачом.','pf-sub'));
   const method=el('report-method');method.replaceChildren(text('p','Полнота ПСВ рассчитана для расписания: утром и вечером каждый день. Повторные отметки симптомов и ночных пробуждений в одну дату учитываются как один день / одна ночь.','pf-sub'));
-  for(const h of histories[state.profile].filter((h,i,a)=>h.from<=ending&&(!a[i+1]||a[i+1].from>day(state.days-1))))method.append(text('p',`Настройки с ${shortDate(h.from)}: 100% = ${base(h)} л/мин (${basisLabel(h)}); зелёная ≥${h.green}%, красная <${h.red}%. Возраст ${h.age??'—'}, рост ${h.height??'—'} см. ${publicReference(h.source)}. ${predictedText(h.predicted)}${h.predicted?.ok?' · '+publicReference(h.predicted.table):''}`,'pf-sub'));
+  for(const h of histories[state.profile].filter((h,i,a)=>h.from<=ending&&(!a[i+1]||a[i+1].from>day(state.days-1))))method.append(text('p',`Настройки с ${shortDate(h.from)}: 100% = ${base(h)} л/мин (${basisLabel(h)}); зелёная ≥${h.green}%, красная <${h.red}%. Возраст ${h.age??'—'}, рост ${h.height??'—'} см. ${publicReference(h.source)}. ${predictedText(h.predicted)}${h.predicted?.ok?', '+publicReference(h.predicted.table):''}`,'pf-sub'));
   method.append(text('p','Вариабельность ПСВ пока не рассчитывается: отдельный показатель добавим после согласования протокола сопоставимых измерений.','pf-sub'));
  }
  function openGuide(button){
@@ -410,7 +410,7 @@ function calculatePredicted({age,height,sex}){
   const isEvent=entryMode==='event',r=isEvent?events().find(e=>e.id===editingEventId):records().find(r=>r.date===el('date').value&&r.slot===el('slot').value);
   if(isEvent&&r)el('date').value=r.date;
   el('entry-title').textContent=isEvent?(r?'Изменить событие':'Новое событие'):'Измерение ПСВ';
-  el('entry-hint').textContent=isEvent?'Можно записать без измерения ПСВ. Для повторного применения создайте ещё одно событие.':'Три попытки · сохраняется лучший результат';
+  el('entry-hint').textContent=isEvent?'Можно записать без измерения ПСВ. Для повторного применения создайте ещё одно событие.':'Из трёх попыток сохраняется лучший результат';
   root.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===entryMode)));
   el('slot-label').hidden=isEvent;el('pef-fields').hidden=isEvent;el('context-wrap').hidden=isEvent;el('event-time-label').hidden=!isEvent;el('event-kind-wrap').hidden=!isEvent;el('new-event').hidden=!isEvent||!r;
   attemptCount=Math.min(5,Math.max(3,r?.attempts?.length||3));
@@ -444,7 +444,7 @@ function calculatePredicted({age,height,sex}){
    const s=segments[i],next=segments[i+1]?.from;if(s.from>ending||(next&&next<=day(state.days-1)))continue;
    const stop=next?new Date(Date.parse(next+'T12:00:00Z')-86400000).toISOString().slice(0,10):null;
    const row=text('div','','pf-record pf-therapy-record');row.dataset.therapyFrom=s.from;
-   row.append(text('p','С '+shortDate(s.from)+(stop&&stop<=ending?' по '+shortDate(stop):' · действует на конец периода'),'pf-sub'));
+   row.append(text('p','С '+shortDate(s.from)+(stop&&stop<=ending?' по '+shortDate(stop):', действует на конец периода'),'pf-sub'));
    const b=s.therapy;
    if(b.status==='prescribed')row.append(text('strong',b.name),text('p','Дозировка и форма: '+(b.strength||'не указаны')),text('p','Схема приёма: '+(b.schedule||'не указана')));
    else row.append(text('p',b.status==='none'?'Базисная терапия не назначена / отменена врачом.':'Назначение базисной терапии не указано.'));
@@ -456,7 +456,7 @@ function calculatePredicted({age,height,sex}){
   const numeric=id=>el(id).value.trim()===''?null:Number(el(id).value);
   const c={from:el('effective').value,monitorDays:numeric('monitor-days'),baseline:readBaseline(),confirmed:numeric('confirmed'),target:numeric('target'),targetMode:el('target-mode').value,basis:el('basis').value,green:numeric('green'),red:numeric('red'),age:numeric('age'),height:numeric('height'),sex:el('sex').value,source:el('source').value.trim().slice(0,120),smartEnabled:el('smart-enabled').checked,smartName:el('smart-name').value,smartProduct:el('smart-product').value.trim().slice(0,100)};
   c.predicted=calculatePredicted(c);
-  if(c.targetMode==='table'){c.target=c.predicted.ok?c.predicted.value:null;c.source=c.predicted.ok?`${c.predicted.table} · ${c.predicted.interpolated?'интерполяция':'точная ячейка'}`:'';}
+  if(c.targetMode==='table'){c.target=c.predicted.ok?c.predicted.value:null;c.source=c.predicted.ok?`${c.predicted.table}, ${c.predicted.interpolated?'интерполяция':'точная ячейка'}`:'';}
   return c;
  }
  function validSettings(c){
@@ -479,7 +479,7 @@ function calculatePredicted({age,height,sex}){
   const b=baselineValue(c);el('baseline-status').value=b.status;el('baseline-name').value=b.name;el('baseline-strength').value=b.strength;el('baseline-schedule').value=b.schedule;syncBaselinePicker();
   for(const key of ['confirmed','target','basis','green','red','age','height','source','sex'])el(key).value=c[key]??'';
   el('target-mode').value=c.targetMode||'manual';
-  el('effective').value=today();el('smart-enabled').checked=c.smartEnabled;el('smart-name').value=c.smartName;el('smart-product').value=c.smartProduct;
+  el('effective').value=today();el('smart-enabled').checked=c.smartEnabled;el('smart-name').value=c.smartName;el('smart-product').value=smartProductLabel(c.smartProduct);
   updateAge();
   el('observed').textContent=`Лучший ПСВ в дневнике: ${observed()} л/мин.`;
   el('legacy-basis').hidden=c.basis!=='confirmed';syncSmartPicker();loadReminders();
@@ -488,7 +488,7 @@ function calculatePredicted({age,height,sex}){
  function renderMeds(){
   const c=config(el('date').value||ending);
   root.querySelectorAll('[data-med]').forEach(b=>{b.setAttribute('aria-pressed',String(!!draftMeds[b.dataset.med]));b.disabled=b.dataset.med==='smart'&&!c.smartEnabled&&!draftMeds.smart;});
-  el('smart-hint').textContent=c.smartEnabled?`SMART по назначению: ${smartNames[c.smartName]}${c.smartProduct?' · '+c.smartProduct:''}`:'SMART не назначена в этом профиле. Настройка — в разделе «Профиль».';
+  el('smart-hint').textContent=c.smartEnabled?`SMART по назначению: ${smartNames[c.smartName]}${c.smartProduct?', '+smartProductLabel(c.smartProduct):''}`:'SMART не назначена в этом профиле. Настройка — в разделе «Профиль».';
   el('med-details').replaceChildren();
   for(const m of Object.values(draftMeds)){
    const row=text('div','','pf-med-row');row.dataset.medRecord=m.key;row.append(text('strong',m.name));
@@ -504,7 +504,7 @@ function calculatePredicted({age,height,sex}){
    const saved=doseChoice(m.amount);select.value=saved.choice;input.value=saved.exact;
    const updateDetail=()=>{
     const more=select.value==='more',other=select.value==='other';detail.hidden=!more&&!other;
-    detail.replaceChildren(document.createTextNode(more?'Точное число ингаляций · если известно':'Количество и единица'),input);
+    detail.replaceChildren(document.createTextNode(more?'Точное число ингаляций (если известно)':'Количество и единица'),input);
     input.type=more?'number':'text';input.min=more?'9':'';input.max=more?'9999':'';input.step=more?'1':'';input.maxLength=80;input.placeholder=more?'Более 8':'Например, количество в каплях';
    };
    const updateAmount=()=>{
@@ -541,7 +541,7 @@ function calculatePredicted({age,height,sex}){
  el('add').addEventListener('click',()=>{entryMode='pef';editingEventId=null;el('date').value=today();el('slot').value=new Date().getHours()<12?'am':'pm';show('entry');});
  function renderPatientHeader(){
   el('profile').replaceChildren(...Object.entries(profiles).map(([id,p])=>new Option(p.label,id)));
-  for(const option of el('profile').options){const p=profiles[option.value];option.textContent=p.label+(p.birth?' · '+shortDate(p.birth):'');}
+  for(const option of el('profile').options){const p=profiles[option.value];option.textContent=p.label+(p.birth?', '+shortDate(p.birth):'');}
   el('profile').value=state.profile;
   for(const id of ['profile','edit-profile','patients'])el(id).disabled=!storageReady;
  }
@@ -549,7 +549,7 @@ function calculatePredicted({age,height,sex}){
   el('patient-list').replaceChildren();
   for(const [id,profile] of Object.entries(profiles)){
    const button=document.createElement('button');button.type='button';button.className='pf-patient-card';button.dataset.patient=id;button.setAttribute('aria-pressed',String(id===state.profile));
-   button.append(text('strong',profile.label),text('span',profile.birth?'Дата рождения: '+shortDate(profile.birth):'Дата рождения не указана','pf-sub'),text('span',`Измерений: ${state.records[id].length} · Событий: ${eventsByProfile[id].length}${id===state.profile?' · выбран':''}`,'pf-sub'));
+   button.append(text('strong',profile.label),text('span',profile.birth?'Дата рождения: '+shortDate(profile.birth):'Дата рождения не указана','pf-sub'),text('span',`Измерений: ${state.records[id].length}; событий: ${eventsByProfile[id].length}${id===state.profile?' (выбран)':''}`,'pf-sub'));
    button.addEventListener('click',()=>selectPatient(id));el('patient-list').append(button);
   }
  }
@@ -634,17 +634,17 @@ function calculatePredicted({age,height,sex}){
   const id=el('control-type').value,s=controlScales[id],content=controlContent[id];
   el('control-points').replaceChildren();
   el('control-period').textContent=s?s.period:'';el('control-respondent').textContent=s?'Кто отвечает: '+s.respondent:'';
-  el('control-source').textContent=content?.source||(s?'TRACK · оригинальный бланк AstraZeneca, опубликованный American Lung Association':'');
+  el('control-source').textContent=content?.source||(s?'TRACK, оригинальный бланк AstraZeneca, опубликованный American Lung Association':'');
   el('control-url').textContent=s?controlUrl(id):'';
   el('control-copyright').textContent=content?content.copyright+' Материал не заменяет консультацию врача.':'';
-  el('control-heading').textContent=id==='TRACK'?'TRACK · вопросы родителю':'Вопросы';
+  el('control-heading').textContent=id==='TRACK'?'Вопросы TRACK для родителя':'Вопросы';
   el('control-instructions').textContent=content?'Ответы не выбраны заранее. Для расчёта нужны ответы на все вопросы.':'';
   el('control-translation').hidden=!content?.translationNotice;el('control-translation').textContent=content?.translationNotice||'';
   el('control-eligibility').hidden=!content?.eligibility;el('control-eligibility-text').textContent=content?.eligibility||'';
   el('control-reliever-wrap').hidden=id!=='ACT';
   if(s)s.points.forEach((points,i)=>{
    if(id==='CACT'&&(i===0||i===4)){
-    el('control-points').append(text('h3',i===0?'Отвечает ребёнок · вопросы 1–4':'Отвечает родитель · вопросы 5–7'));
+    el('control-points').append(text('h3',i===0?'Отвечает ребёнок (вопросы 1–4)':'Отвечает родитель (вопросы 5–7)'));
     el('control-points').append(text('p',i===0?'Взрослый может помочь прочитать вопрос. Ответ выбирает ребёнок.':'Ответьте самостоятельно; ответы ребёнка не должны влиять на ваши ответы.','pf-sub'));
    }
    const q=content?.questions[i];
@@ -658,7 +658,7 @@ function calculatePredicted({age,height,sex}){
     }
     el('control-points').append(field);
    }else{
-    const label=text('label','Пункт '+(i+1)+' · баллы из оригинального бланка','pf-score-item'),select=document.createElement('select');select.id='pf-control-q'+(i+1);select.dataset.controlPoint=String(i+1);
+    const label=text('label','Пункт '+(i+1)+' (баллы из оригинального бланка)','pf-score-item'),select=document.createElement('select');select.id='pf-control-q'+(i+1);select.dataset.controlPoint=String(i+1);
     const empty=text('option','Не перенесено');empty.value='';select.append(empty);
     for(const point of points){const option=text('option',String(point));option.value=String(point);select.append(option);}
     select.value=answers[i]===undefined||answers[i]===null?'':String(answers[i]);select.addEventListener('change',previewControl);label.append(select);el('control-points').append(label);
@@ -689,15 +689,15 @@ function calculatePredicted({age,height,sex}){
    const group=text('div');group.dataset.controlGroup=id;group.append(text('h3',s.name));
    for(const r of values){
     const entry=text('div','','pf-record');entry.dataset.assessmentId=r.id;
-    entry.append(text('strong',`${shortDate(r.date)} · ${r.score.total}/${r.score.max} баллов`),text('p',`${r.age} лет · ${r.respondent}`,'pf-sub'),text('p',r.interpretation),text('p',r.period,'pf-sub'));
-    const details=document.createElement('details');details.append(text('summary','Ответы и источник'),text('p',r.answers.map((v,i)=>`${i+1}: ${v}`).join(' · '),'pf-sub'),text('p',r.source+' · '+r.version,'pf-sub'),text('p',r.sourceUrl,'pf-source-url'));
+    entry.append(text('strong',`${shortDate(r.date)}, ${r.score.total}/${r.score.max} баллов`),text('p',`${r.age} лет, ${r.respondent}`,'pf-sub'),text('p',r.interpretation),text('p',r.period,'pf-sub'));
+    const details=document.createElement('details');details.append(text('summary','Ответы и источник'),text('p',r.answers.map((v,i)=>`${i+1}: ${v}`).join(', '),'pf-sub'),text('p',(r.source||'').replaceAll(' \u00b7 ', ', ')+' ('+r.version+')','pf-sub'),text('p',r.sourceUrl,'pf-source-url'));
     details.append(text('p',r.mode||'Перенос баллов','pf-sub'));
     if(r.translationNotice)details.append(text('p',r.translationNotice,'pf-sub'));
-    if(r.responseDetails)for(const [i,a] of r.responseDetails.entries())details.append(text('p',(i+1)+'. '+a.question),text('p',a.answer+' · '+a.score+' балл(а/ов)','pf-sub'));
+    if(r.responseDetails)for(const [i,a] of r.responseDetails.entries())details.append(text('p',(i+1)+'. '+a.question),text('p',a.answer+', '+a.score+' балл(а/ов)','pf-sub'));
     if(r.instrument==='ACT')details.append(text('p','Препарат облегчения: '+({unknown:'не уточнён',saba:'КДБА',ics_formoterol:'ИГКС / формотерол',ics_saba:'ИГКС / КДБА',other:'другой'}[r.reliever]),'pf-sub'));
     entry.append(details);const edit=text('button','Изменить результат');edit.type='button';edit.dataset.editAssessment=r.id;edit.addEventListener('click',()=>{assessmentId=r.id;show('control');});entry.append(edit);group.append(entry);
    }
-   if(values.length>1){const first=values[0].score.total,last=values.at(-1).score.total;group.append(text('p',`${s.name}: ${first} → ${last} баллов · первая и последняя оценки за период. Выше — лучше по шкале; изменение оценивает врач.`,'pf-sub'));}
+   if(values.length>1){const first=values[0].score.total,last=values.at(-1).score.total;group.append(text('p',`${s.name}: ${first} → ${last} баллов (первая и последняя оценки за период). Выше — лучше по шкале; изменение оценивает врач.`,'pf-sub'));}
    holder.append(group);
   }
   holder.append(text('p','Результаты разных шкал не сравниваются друг с другом. Способ заполнения и источник сохранены с каждой оценкой.','pf-sub'));
@@ -715,7 +715,7 @@ function calculatePredicted({age,height,sex}){
   const s=controlScales[r.instrument],previous=assessments[state.profile].find(a=>a.id===assessmentId);
   const sequence=previous?.sequence??++assessmentSerial;
   assessmentId=previous?.id||crypto.randomUUID();
-  const saved={...r,id:assessmentId,sequence,score,version:controlContent[r.instrument]?.version||s.version,respondent:s.respondent,period:s.period,source:controlContent[r.instrument]?.source||'TRACK · оригинальный бланк AstraZeneca / American Lung Association',sourceUrl:controlUrl(r.instrument),mode:controlContent[r.instrument]?'Ответы внутри приложения':'Перенос баллов врачом',translationNotice:controlContent[r.instrument]?.translationNotice||null,responseDetails:controlContent[r.instrument]?.questions.map((q,i)=>({question:q.question,answer:q.options.find(o=>o.score===r.answers[i]).label,score:r.answers[i]}))||null,interpretation:controlInterpretation(r.instrument,score,r.reliever)};
+  const saved={...r,id:assessmentId,sequence,score,version:controlContent[r.instrument]?.version||s.version,respondent:s.respondent,period:s.period,source:controlContent[r.instrument]?.source||'TRACK, оригинальный бланк AstraZeneca / American Lung Association',sourceUrl:controlUrl(r.instrument),mode:controlContent[r.instrument]?'Ответы внутри приложения':'Перенос баллов врачом',translationNotice:controlContent[r.instrument]?.translationNotice||null,responseDetails:controlContent[r.instrument]?.questions.map((q,i)=>({question:q.question,answer:q.options.find(o=>o.score===r.answers[i]).label,score:r.answers[i]}))||null,interpretation:controlInterpretation(r.instrument,score,r.reliever)};
   assessments[state.profile]=[...assessments[state.profile].filter(a=>a.id!==assessmentId),saved];
   ending=r.date;el('status').textContent='Результат добавлен в отчёт.';show('report');
  });
@@ -728,7 +728,7 @@ function calculatePredicted({age,height,sex}){
  el('about-close').addEventListener('click',()=>aboutDialog.close());
 
  // This catalog fills existing prescription fields; it never selects treatment by age.
- const baselineCatalog=[{"id": "flixotide-50", "name": "Флутиказона пропионат (Фликсотид)", "strength": "Аэрозоль для ингаляций дозированный, 50 мкг/доза", "label": "Фликсотид — 50 мкг/доза · аэрозоль"}, {"id": "flixotide-100", "name": "Флутиказона пропионат (Фликсотид)", "strength": "Аэрозоль для ингаляций дозированный, 100 мкг/доза", "label": "Фликсотид — 100 мкг/доза · аэрозоль"}, {"id": "pulmicort-025", "name": "Будесонид (Пульмикорт)", "strength": "Суспензия для ингаляций, 0,25 мг/мл", "label": "Пульмикорт — 0,25 мг/мл · суспензия"}, {"id": "pulmicort-05", "name": "Будесонид (Пульмикорт)", "strength": "Суспензия для ингаляций, 0,5 мг/мл", "label": "Пульмикорт — 0,5 мг/мл · суспензия"}, {"id": "symbicort-80", "name": "Симбикорт Турбухалер", "strength": "80/4,5 мкг/доза", "label": "Симбикорт Турбухалер — 80/4,5 мкг/доза"}, {"id": "symbicort-160", "name": "Симбикорт Турбухалер", "strength": "160/4,5 мкг/доза", "label": "Симбикорт Турбухалер — 160/4,5 мкг/доза"}, {"id": "seretide-50-100", "name": "Серетид Мультидиск (салметерол + флутиказон)", "strength": "50 мкг + 100 мкг/доза", "label": "Серетид Мультидиск — 50 + 100 мкг/доза"}, {"id": "foster-100", "name": "Фостер", "strength": "100/6 мкг/доза", "label": "Фостер — 100/6 мкг/доза"}, {"id": "relvar-92", "name": "Релвар Эллипта", "strength": "22/92 мкг/доза", "label": "Релвар Эллипта — 22/92 мкг/доза"}, {"id": "relvar-184", "name": "Релвар Эллипта", "strength": "22/184 мкг/доза", "label": "Релвар Эллипта — 22/184 мкг/доза"}, {"id": "spiriva-25", "name": "Спирива Респимат", "strength": "2,5 мкг/доза", "label": "Спирива Респимат — 2,5 мкг/доза"}];
+ const baselineCatalog=[{"id": "flixotide-50", "name": "Флутиказона пропионат (Фликсотид)", "strength": "Аэрозоль для ингаляций дозированный, 50 мкг/доза", "label": "Фликсотид — 50 мкг/доза (аэрозоль)"}, {"id": "flixotide-100", "name": "Флутиказона пропионат (Фликсотид)", "strength": "Аэрозоль для ингаляций дозированный, 100 мкг/доза", "label": "Фликсотид — 100 мкг/доза (аэрозоль)"}, {"id": "pulmicort-025", "name": "Будесонид (Пульмикорт)", "strength": "Суспензия для ингаляций, 0,25 мг/мл", "label": "Пульмикорт — 0,25 мг/мл (суспензия)"}, {"id": "pulmicort-05", "name": "Будесонид (Пульмикорт)", "strength": "Суспензия для ингаляций, 0,5 мг/мл", "label": "Пульмикорт — 0,5 мг/мл (суспензия)"}, {"id": "symbicort-80", "name": "Симбикорт Турбухалер", "strength": "80/4,5 мкг/доза", "label": "Симбикорт Турбухалер — 80/4,5 мкг/доза"}, {"id": "symbicort-160", "name": "Симбикорт Турбухалер", "strength": "160/4,5 мкг/доза", "label": "Симбикорт Турбухалер — 160/4,5 мкг/доза"}, {"id": "seretide-50-100", "name": "Серетид Мультидиск (салметерол + флутиказон)", "strength": "50 мкг + 100 мкг/доза", "label": "Серетид Мультидиск — 50 + 100 мкг/доза"}, {"id": "foster-100", "name": "Фостер", "strength": "100/6 мкг/доза", "label": "Фостер — 100/6 мкг/доза"}, {"id": "relvar-92", "name": "Релвар Эллипта", "strength": "22/92 мкг/доза", "label": "Релвар Эллипта — 22/92 мкг/доза"}, {"id": "relvar-184", "name": "Релвар Эллипта", "strength": "22/184 мкг/доза", "label": "Релвар Эллипта — 22/184 мкг/доза"}, {"id": "spiriva-25", "name": "Спирива Респимат", "strength": "2,5 мкг/доза", "label": "Спирива Респимат — 2,5 мкг/доза"}];
  const baselinePicker=el('baseline-picker');
  for(const item of baselineCatalog){const option=document.createElement('option');option.value=item.id;option.textContent=item.label;baselinePicker.append(option);}
  function syncBaselinePicker(){
@@ -747,9 +747,10 @@ function calculatePredicted({age,height,sex}){
  for(const id of ['baseline-name','baseline-strength'])el(id).addEventListener('input',syncBaselinePicker);
  el('baseline-smart').addEventListener('click',syncBaselinePicker);
 
+ function smartProductLabel(value){return value==='Фостер — 100/6 мкг/доза · аэрозоль'?'Фостер — 100/6 мкг/доза (аэрозоль)':value;}
  const smartCatalog={
   budesonide:['Симбикорт Турбухалер — 80/4,5 мкг/доза','Симбикорт Турбухалер — 160/4,5 мкг/доза'],
-  beclometasone:['Фостер — 100/6 мкг/доза · аэрозоль']
+  beclometasone:['Фостер — 100/6 мкг/доза (аэрозоль)']
  };
  function syncSmartPicker(){
   const list=smartCatalog[el('smart-name').value]||[],current=el('smart-product').value;
@@ -833,7 +834,7 @@ function calculatePredicted({age,height,sex}){
   if(!Object.hasOwn(profiles,state.profile))state.profile=Object.keys(profiles)[0];assessmentSerial=0;for(const rows of Object.values(assessments))for(const item of rows)assessmentSerial=Math.max(assessmentSerial,item.sequence);
  }
  let dataOrigin='settings',dataBusy=false;
- function renderData(){FamilyData.refresh(Object.keys(profiles).length,profiles[state.profile].label,Object.entries(profiles).map(([id,p])=>({id,label:p.label+(p.birth?' · '+shortDate(p.birth):'')})),state.profile);FamilyData.syncStorage?.();el('delete-patient').disabled=!storageReady||failedWrite;}
+ function renderData(){FamilyData.refresh(Object.keys(profiles).length,profiles[state.profile].label,Object.entries(profiles).map(([id,p])=>({id,label:p.label+(p.birth?', '+shortDate(p.birth):'')})),state.profile);FamilyData.syncStorage?.();el('delete-patient').disabled=!storageReady||failedWrite;}
  function openData(beforeOpen=()=>{}){
   const origin=guideOpen?'guide':state.screen;
   if(storageReady&&!allowPatientNavigation())return;

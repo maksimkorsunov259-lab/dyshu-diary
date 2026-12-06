@@ -25,6 +25,6 @@ test('inhalation amounts round-trip and do not reinterpret other medication unit
 test('patient-facing references omit historical image numbers without changing clinical values',()=>{
  assert.equal(publicReference('Мужчины · изображение 3'),'Мужчины');
  assert.equal(publicReference('Дети младше 15 лет · изображение 1, таблица 1'),'Дети младше 15 лет');
- assert.equal(publicReference('Мужчины · изображение 3 · интерполяция'),'Мужчины · интерполяция');
+ assert.equal(publicReference('Мужчины · изображение 3 · интерполяция'),'Мужчины, интерполяция');
  assert.equal(publicReference('Таблица для мужчин'),'Таблица для мужчин');
 });

@@ -16,7 +16,7 @@
   if(Number.isSafeInteger(n)&&n>0)return {choice:n<=8?String(n):'more',exact:n>8?String(n):''};
   return {choice:'other',exact:amount};
  }
- const publicReference=value=>String(value||'').replace(/\s*·?\s*изображение\s+\d+(?:,\s*таблица\s+\d+)?/gi,'').trim();
+ const publicReference=value=>String(value||'').replace(/\s*·?\s*изображение\s+\d+(?:,\s*таблица\s+\d+)?/gi,'').replace(/ · (интерполяция|точная ячейка)/g,', $1').trim();
  const api={symptomKeys,kindKeys,validSymptoms,validKinds,primarySymptom,symptomValues,kindValues,inhalationLabel,doseChoice,publicReference};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.DyshuEntryOptions=api;
 })(globalThis);
