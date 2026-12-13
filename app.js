@@ -548,13 +548,18 @@ function calculatePredicted({age,height,sex}){
  function renderPatients(){
   el('patient-list').replaceChildren();
   for(const [id,profile] of Object.entries(profiles)){
-   const button=document.createElement('button');button.type='button';button.className='pf-patient-card';button.dataset.patient=id;button.setAttribute('aria-pressed',String(id===state.profile));
-   button.append(text('strong',profile.label),text('span',profile.birth?'Дата рождения: '+shortDate(profile.birth):'Дата рождения не указана','pf-sub'),text('span',`Измерений: ${state.records[id].length}; событий: ${eventsByProfile[id].length}${id===state.profile?' (выбран)':''}`,'pf-sub'));
-   button.addEventListener('click',()=>selectPatient(id));el('patient-list').append(button);
+   const current=id===state.profile, card=document.createElement('article');card.className='pf-patient-card';card.dataset.current=String(current);
+   card.append(text('strong',profile.label),text('span',profile.birth?'Дата рождения: '+shortDate(profile.birth):'Дата рождения не указана','pf-sub'),text('span',`Измерений: ${state.records[id].length}; событий: ${eventsByProfile[id].length}${current?' (выбран)':''}`,'pf-sub'));
+   const actions=document.createElement('div');actions.className='pf-patient-actions';
+   const action=(label,handler)=>{const button=text('button',label);button.type='button';button.addEventListener('click',handler);actions.append(button);return button;};
+   const select=action('Выбрать',()=>selectPatient(id));select.dataset.patient=id;select.setAttribute('aria-pressed',String(current));
+   action('Изменить профиль',()=>selectPatient(id,'settings'));
+   const remove=action('Удалить профиль',()=>deletePatient(id,'patients'));remove.className='pf-patient-remove';remove.dataset.patientDelete=id;remove.disabled=!storageReady||failedWrite;
+   card.append(actions);el('patient-list').append(card);
   }
  }
  function allowPatientNavigation(){
-  if(!storageReady)return false;
+  if(!storageReady||dataBusy)return false;
   if(pendingWrites||failedWrite){el('status').textContent='Дождитесь сохранения дневника. Если возникла ошибка, сохраните резервную копию перед сменой пациента.';return false;}
   if(patientDraftDirty&&['entry','settings','control'].includes(state.screen)&&!confirm('Есть несохранённые изменения. Продолжить без сохранения этих полей?'))return false;
   patientDraftDirty=false;return true;
@@ -564,19 +569,19 @@ function calculatePredicted({age,height,sex}){
   const origin=guideOpen?'guide':state.screen;
   if(!allowPatientNavigation())return;
   if(screen==='patients'){patientReturn=origin;el('patients-back').textContent='← '+({graph:'Дневник',entry:'Запись',settings:'Профиль',report:'Отчёт для врача',control:'Опросник',guide:'Памятка',data:'Данные и установка'})[origin];}
-  el('status').textContent='';show(screen);window.scrollTo({top:0,behavior:'instant'});if(screen==='patients')el('patients-title').focus({preventScroll:true});
+  el('status').textContent='';if(screen==='patients')el('patient-delete-status').textContent='';show(screen);window.scrollTo({top:0,behavior:'instant'});if(screen==='patients')el('patients-title').focus({preventScroll:true});
  }
- function selectPatient(id){
+ function selectPatient(id,screen='graph'){
   if(!Object.hasOwn(profiles,id))return;
-  if(id===state.profile){renderPatientHeader();return;}
+  if(id===state.profile){if(screen==='settings')openPatientScreen('settings');else renderPatientHeader();return;}
   if(!allowPatientNavigation()){renderPatientHeader();return;}
   state.profile=id;editingEventId=null;assessmentId=null;draftMeds={};entryMode='pef';focusDate=ending;
   el('date').value=today();el('slot').value=new Date().getHours()<12?'am':'pm';el('status').textContent='Выбран пациент: '+profiles[id].label+'.';
-  show('graph');window.scrollTo({top:0,behavior:'instant'});
+  show(screen);window.scrollTo({top:0,behavior:'instant'});
  }
  el('profile').addEventListener('change',()=>selectPatient(el('profile').value));
  el('patients').addEventListener('click',()=>openPatientScreen('patients'));
- for(const id of ['edit-profile','patient-edit'])el(id).addEventListener('click',()=>openPatientScreen('settings'));
+ el('edit-profile').addEventListener('click',()=>openPatientScreen('settings'));
  el('patients-back').addEventListener('click',()=>{if(patientReturn==='guide')openGuide(el('patients-back'));else openPatientScreen(patientReturn);});
  el('entry-back').addEventListener('click',()=>openPatientScreen('graph'));
  root.addEventListener('input',event=>{if(event.target.closest('#pf-entry-panel,#pf-settings-panel,#pf-control-panel')&&event.target.matches('input,select,textarea'))patientDraftDirty=true;});
@@ -845,16 +850,26 @@ function calculatePredicted({age,height,sex}){
  root.querySelectorAll('[data-open-data]').forEach(b=>b.addEventListener('click',()=>openData()));
  el('data-back').addEventListener('click',()=>{if(dataOrigin==='guide')openGuide(el('data-back'));else show(dataOrigin);window.scrollTo({top:0});});
  FamilyData.watchStorage('#pf-storage-status');
- el('delete-patient').addEventListener('click',async()=>{
-  if(!storageReady||failedWrite||dataBusy)return;
-  const id=FamilyData.selectedPatient();if(!profiles[id])return;
-  if(!confirm('Удалить дневник пациента «'+profiles[id].label+'»? Сначала скачайте резервную копию. Другие пациенты сохранятся.'))return;
-  dataBusy=true;await saveQueue;if(failedWrite||!profiles[id]){dataBusy=false;return;}
-  const next=snapshot();
-  for(const key of ['profiles','histories','records','events','assessments','guideDismissed','reminders'])delete next[key][id];
-  if(!Object.keys(next.profiles).length){next.profiles.adult={label:'Новый пациент',birth:''};for(const key of ['histories','records','events','assessments'])next[key].adult=[];next.guideDismissed.adult=false;next.reminders.adult=defaultReminders().adult;}
-  try{await DiaryStore.write(next);applySnapshot(next);patientDraftDirty=false;show('data');el('data-message').textContent='Дневник пациента удалён.';}catch(e){el('data-message').textContent='Удаление не выполнено: '+e.message;}finally{dataBusy=false;}
- });
+ async function deletePatient(id,returnScreen){
+  if(!storageReady||failedWrite||dataBusy||!Object.hasOwn(profiles,id))return;
+  if(!confirm('Удалить профиль пациента «'+profiles[id].label+'» и все его записи? Сначала можно скачать резервную копию. Другие пациенты сохранятся.'))return;
+  const message=el(returnScreen==='patients'?'patient-delete-status':'data-message');
+  dataBusy=true;
+  try{
+   await saveQueue;
+   if(failedWrite||!Object.hasOwn(profiles,id))throw new Error('Дождитесь сохранения данных и повторите попытку.');
+   const next=snapshot(),activeRemoved=id===state.profile;
+   for(const key of ['profiles','histories','records','events','assessments','guideDismissed','reminders'])delete next[key][id];
+   if(!Object.keys(next.profiles).length){next.profiles.adult={label:'Новый пациент',birth:''};for(const key of ['histories','records','events','assessments'])next[key].adult=[];next.guideDismissed.adult=false;next.reminders.adult=defaultReminders().adult;}
+   await DiaryStore.write(next);
+   applySnapshot(next);patientDraftDirty=false;
+   if(activeRemoved){editingEventId=null;assessmentId=null;draftMeds={};entryMode='pef';focusDate=ending;}
+   state.screen=returnScreen;render();message.textContent='Дневник пациента удалён.';
+   if(returnScreen==='patients')message.focus({preventScroll:true});
+  }catch(e){message.textContent='Удаление не выполнено: '+e.message;}
+  finally{dataBusy=false;}
+ }
+ el('delete-patient').addEventListener('click',()=>deletePatient(FamilyData.selectedPatient(),'data'));
 
  function persist(){
   if(!storageReady)return;
