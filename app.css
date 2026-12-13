@@ -22,7 +22,10 @@
 #pf-demo .pf-sub { color:var(--pf-muted); font-size:13px; }
 #pf-demo .pf-box { padding:16px; background:var(--pf-paper); border-radius:16px; margin-top:16px; }
 #pf-demo .pf-row { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-#pf-demo .pf-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+#pf-demo .pf-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+/* Keep controls on one baseline even when a neighbouring caption wraps. */
+#pf-demo .pf-grid > label { display:flex; flex-direction:column; gap:6px; min-width:0; overflow-wrap:anywhere; }
+#pf-demo .pf-grid > label > :is(input,select) { margin-top:auto; block-size:46px; block-size:max(44px,calc(1lh + 22px)); }
 #pf-demo .pf-attempts { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:16px 0; }
 #pf-demo .pf-attempts input { text-align:center; padding:10px 2px; font-size:22px; }
 #pf-demo .pf-best { font-size:32px; font-weight:650; font-variant-numeric:tabular-nums; }
