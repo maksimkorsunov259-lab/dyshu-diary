@@ -200,7 +200,37 @@ function calculatePredicted({age,height,sex}){
  function config(date=ending){return histories[state.profile].filter(c=>c.from<=date).at(-1)||{...initialConfig(),from:date};}
  function base(c){return c.basis==='predicted'?(c.predicted?.ok?c.predicted.value:null):c[c.basis];}
  function basisLabel(c){return c.basis==='predicted'?'должного ПСВ по таблице':c.basis==='target'?'целевого ПСВ, одобренного врачом':'личного лучшего из прежнего назначения';}
- function observed(){return records().length?Math.max(...records().map(r=>r.pef)):'—';}
+ function diaryBest(rows){
+  return rows.reduce((best,r)=>!best||r.pef>best.pef||r.pef===best.pef&&(r.date+r.slot)<(best.date+best.slot)?r:best,null);
+ }
+ function observedText(best=diaryBest(records())){return `Лучший ПСВ в дневнике: ${best?best.pef+' л/мин':'нет измерений'}`;}
+ function targetText(c){return `Целевой ПСВ, одобренный врачом: ${c.target?c.target+' л/мин':'не задан'}`;}
+ function addDays(date,days){return new Date(Date.parse(date+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);}
+ function referenceReview(){
+  const now=today(),history=histories[state.profile];
+  const pending=history.find(c=>c.from>now);
+  if(pending)return {pending};
+  const current=config(now);
+  if(current.basis!=='target'||current.targetMode!=='manual'||!current.target)return null;
+  const rows=records().filter(r=>r.date<=now);
+  const first=rows.reduce((date,r)=>r.date<date?r.date:date,now);
+  if(now<addDays(first,14))return null;
+  const best=diaryBest(rows);
+  if(!best||best.pef<=current.target)return null;
+  // Chart bands are calendar-day based. Do not reclassify readings already recorded today.
+  const from=rows.some(r=>r.date===now)?addDays(now,1):now;
+  return {best,from,current,confirmedOn:now};
+ }
+ function paintReferenceReview(){
+  const review=storageReady?referenceReview():null;
+  el('reference-review').hidden=!review;
+  el('reference-accept').hidden=!review?.best;
+  el('reference-accept').disabled=dataBusy||failedWrite;
+  if(!review)return;
+  el('reference-review-text').textContent=review.pending
+   ?`Следующий ориентир врача: ${review.pending.target} л/мин, с ${shortDate(review.pending.from)}. До этой даты действуют прежние зоны.`
+   :`После двух недель наблюдения максимум ${review.best.pef} л/мин выше цели ${review.current.target} л/мин. Измерение: ${shortDate(review.best.date)}, ${review.best.slot==='am'?'утро':'вечер'}, ${contexts[review.best.context].toLowerCase()}. Попытки: ${review.best.attempts.join(' / ')} л/мин. Согласуйте с врачом, получен ли этот результат при хорошем контроле астмы и правильном измерении. До подтверждения зоны не изменятся.`;
+ }
  function number(v){return Number(v.toFixed(2)).toLocaleString('ru-RU');}
  function predictedText(p){return p?.ok?`Должный ПСВ: ${p.value} л/мин (${p.interpolated?'расчётное значение':'табличное значение'})`:'Должный ПСВ не рассчитан';}
  function renderPrediction(container,p){
@@ -276,7 +306,9 @@ function calculatePredicted({age,height,sex}){
  el('today-title').textContent=shortDate(today());
  el('range-end').value=ending;el('range-end-report').value=ending;
  renderPatientHeader();if(state.screen==='data')renderData();
-  el('reference-summary').replaceChildren(text('p',`Лучший ПСВ в дневнике: ${observed()} л/мин`),text('p',predictedText(c.predicted),'pf-sub'),text('p',`Целевой ПСВ, одобренный врачом: ${c.target??'—'} л/мин`),text('p',`Зоны от ${basisLabel(c)} с ${shortDate(c.from)}`,'pf-sub'));
+  el('reference-summary').replaceChildren(text('p',predictedText(c.predicted),'pf-sub'),text('p',observedText()),text('p',targetText(c)));
+  if(base(c))el('reference-summary').append(text('p',`Зоны от ${basisLabel(c)} с ${shortDate(c.from)}`,'pf-sub'));
+  paintReferenceReview();
   fillZones(el('zone-legend'),c);
   el('today').replaceChildren();
   for(const slot of ['am','pm']){const r=records().find(r=>r.date===today()&&r.slot===slot);const row=text('div','','pf-row pf-record');row.append(text('span',slot==='am'?'Утро':'Вечер'),text('strong',r?`${r.pef} л/мин`:'Не записано','pf-data'));el('today').append(row);}
@@ -336,7 +368,9 @@ function calculatePredicted({age,height,sex}){
  function renderReport(data,complete){
   renderControlReport();
   const current=config();renderPrediction(el('report-reference'),current.predicted);
-  el('report-reference').append(text('p',`Ориентир врача: ${current.target??'—'} л/мин${current.targetMode==='table'?' (принят из таблицы)':''}. Подтверждённый личный лучший: ${current.confirmed??'—'} л/мин.`, 'pf-sub'));
+  el('report-reference').append(text('p',observedText(diaryBest(data))+' (за период отчёта)','pf-sub'),text('p',targetText(current)+(current.targetMode==='table'?' (принят из таблицы)':''),'pf-sub'));
+  if(current.confirmed&&current.confirmed!==current.target)el('report-reference').append(text('p',`Прежний подтверждённый личный лучший: ${current.confirmed} л/мин`,'pf-sub'));
+  if(base(current))el('report-reference').append(text('p',`Основа зон на конец периода: ${base(current)} л/мин, с ${shortDate(current.from)}.`,'pf-sub'));
   const all=sources(),meds=administrations(),unique=rows=>new Set(rows.map(r=>r.date)).size;
   const symptomsKnown=all.filter(r=>r.symptom&&r.symptom!=='unknown'||r.night===true);
   const nightsKnown=all.filter(r=>typeof r.night==='boolean');
@@ -462,7 +496,7 @@ function calculatePredicted({age,height,sex}){
  }
  function validSettings(c){
   const pef=n=>Number.isInteger(n)&&n>0&&n<10000;
-  return validBaseline(c)&&(c.monitorDays===null||Number.isInteger(c.monitorDays)&&c.monitorDays>=1&&c.monitorDays<=365)&&['manual','table'].includes(c.targetMode)&&['','male','female'].includes(c.sex)&&(c.targetMode!=='table'||c.predicted.ok)&&['target','predicted','confirmed'].includes(c.basis)&&(c.basis!=='predicted'||c.predicted.ok)&&(base(c)===null||pef(base(c)))&&[c.confirmed,c.target].every(n=>n===null||pef(n))&&Number.isInteger(c.green)&&Number.isInteger(c.red)&&c.red>0&&c.red<c.green&&c.green<=100&&(c.age===null||Number.isInteger(c.age)&&c.age>=0&&c.age<=120)&&(c.height===null||Number.isFinite(c.height)&&c.height>0&&c.height<=250)&&validDate(c.from);
+  return validBaseline(c)&&(c.monitorDays===null||Number.isInteger(c.monitorDays)&&c.monitorDays>=1&&c.monitorDays<=365)&&['manual','table'].includes(c.targetMode)&&['','male','female'].includes(c.sex)&&(c.targetMode!=='table'||c.predicted.ok)&&['target','predicted','confirmed'].includes(c.basis)&&(c.basis!=='predicted'||c.predicted.ok)&&(base(c)===null||pef(base(c)))&&[c.confirmed,c.target].every(n=>n===null||pef(n))&&Number.isInteger(c.green)&&Number.isInteger(c.red)&&c.red>0&&c.red<c.green&&c.green<=100&&(c.age===null||Number.isInteger(c.age)&&c.age>=0&&c.age<=120)&&(c.height===null||Number.isFinite(c.height)&&c.height>0&&c.height<=250)&&(c.confirmedOn===undefined?validDate(c.from):validDate(c.confirmedOn)&&[c.confirmedOn,addDays(c.confirmedOn,1)].includes(c.from)&&c.targetMode==='manual'&&c.basis==='target'&&pef(c.target)&&c.confirmed===c.target);
  }
  function previewSettings(){
   const c=readSettings();el('smart-config').hidden=!c.smartEnabled;previewBaseline();
@@ -482,7 +516,7 @@ function calculatePredicted({age,height,sex}){
   el('target-mode').value=c.targetMode||'manual';
   el('effective').value=today();el('smart-enabled').checked=c.smartEnabled;el('smart-name').value=c.smartName;el('smart-product').value=smartProductLabel(c.smartProduct);
   updateAge();
-  el('observed').textContent=`Лучший ПСВ в дневнике: ${observed()} л/мин.`;
+  el('observed').textContent=observedText();
   el('legacy-basis').hidden=c.basis!=='confirmed';syncSmartPicker();loadReminders();
   el('settings-error').textContent='';previewSettings();
  }
@@ -530,6 +564,26 @@ function calculatePredicted({age,height,sex}){
  }));
  el('reliever').addEventListener('change',()=>{if(el('reliever').value!=='yes'){for(const [key,m]of Object.entries(draftMeds))if(m.purpose==='rescue')delete draftMeds[key];renderMeds();}});
  el('configure').addEventListener('click',()=>show('settings'));
+ el('reference-accept').addEventListener('click',async()=>{
+  if(!storageReady||failedWrite||dataBusy)return;
+  const review=referenceReview(),id=state.profile;
+  if(!review?.best)return;
+  const {best,from,current,confirmedOn}=review;
+  if(!confirm(`Врач подтвердил ${best.pef} л/мин как личную лучшую ПСВ? Это станет новым целевым ПСВ вместо ${current.target} л/мин с ${shortDate(from)}. Границы для прежних измерений не изменятся.`))return;
+  dataBusy=true;root.inert=true;
+  try{
+   await saveQueue;
+   if(failedWrite||state.profile!==id)throw new Error('Дождитесь сохранения дневника и повторите попытку.');
+   const check=referenceReview();
+   if(check?.best!==best||check.from!==from||check.current!==current||check.confirmedOn!==confirmedOn)throw new Error('Ориентир изменился. Проверьте предложение ещё раз.');
+   const next=snapshot();
+   next.histories[id]=[...next.histories[id].filter(c=>c.from!==from),{...current,from,confirmedOn,target:best.pef,confirmed:best.pef,source:'Личная лучшая ПСВ из дневника, согласована с врачом; измерение '+best.date}].sort((a,b)=>a.from.localeCompare(b.from));
+   await DiaryStore.write(next);
+   applySnapshot(next);render();
+   el('status').textContent=`Ориентир ${best.pef} л/мин сохранён с ${shortDate(from)}. Прежние измерения используют прежние зоны.`;
+  }catch(e){el('status').textContent='Ориентир не изменён. '+e.message;}
+  finally{dataBusy=false;root.inert=false;paintReferenceReview();(el('reference-accept').hidden?el('configure'):el('reference-accept')).focus({preventScroll:true});}
+ });
  ['confirmed','target','basis','green','red','age','height','sex','target-mode','effective','smart-enabled'].forEach(id=>el(id).addEventListener('input',previewSettings));
  el('settings-save').addEventListener('click',()=>{
   const c=readSettings();if(!['target','predicted'].includes(c.basis)){el('settings-error').textContent='Выберите новую основу зон: целевой ПСВ врача или должный ПСВ по таблице. До сохранения действуют прежние границы.';return;}if(c.smartEnabled&&!c.smartProduct){el('settings-error').textContent='Выберите назначенный препарат SMART и дозировку.';return;}const name=el('patient-name').value.trim(),birth=el('birth').value;if(!name||birth&&(!validDate(birth)||ageAt(birth,today())>120||birth>c.from)){el('settings-error').textContent='Укажите имя или псевдоним и корректную дату рождения (не позже даты назначения).';return;}if(!validBaseline(c)){el('settings-error').textContent='Укажите название назначенного препарата базисной терапии или измените статус назначения.';return;}if(!validSettings(c)){el('settings-error').textContent=(c.targetMode==='table'||c.basis==='predicted')&&!c.predicted.ok?c.predicted.reason:'Проверьте длительность (1–365 дней или пусто), ПСВ (целое число 1–9999), возраст (0–120), рост (до 250 см), дату и границы зон: 0 < красная < зелёная ≤ 100%.';return;}
@@ -961,8 +1015,14 @@ function calculatePredicted({age,height,sex}){
  el('print').addEventListener('click',()=>{preparePrint();window.print();});
  window.addEventListener('beforeprint',preparePrint);window.addEventListener('afterprint',()=>{el('report-panel').querySelectorAll('details').forEach(d=>{d.open=d.dataset.wasOpen==='1';});});
  window.addEventListener('beforeunload',e=>{if(unsaved){e.preventDefault();e.returnValue='';}});
+ let lastToday=today();
  const refreshDates=()=>{root.querySelectorAll('input[type=date]').forEach(input=>{input.min='1900-01-01';input.max=today();});};refreshDates();el('date').value=today();el('control-date').value=today();el('effective').value=today();
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDates();});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){
+  refreshDates();
+  const now=today();
+  if(ending===lastToday&&now!==lastToday){ending=now;focusDate=now;if(['graph','report'].includes(state.screen))render();}
+  lastToday=now;
+ }});
  try{const saved=await DiaryStore.read();databaseReady=true;rawRecovery=saved;if(saved)applySnapshot(validateSnapshot(saved));rawRecovery=null;storageReady=true;saveStatus.textContent='';}catch(e){saveStatus.dataset.error='true';saveStatus.textContent='Хранилище недоступно или данные не удалось прочитать. '+e.message+' Не очищайте данные браузера. Попробуйте другой браузер или восстановите резервную копию.';root.querySelectorAll('#pf-save,#pf-settings-save,#pf-control-save').forEach(b=>b.disabled=true);el('import-confirm').disabled=!databaseReady;}
  root.querySelector('.pf-content').inert=false;el('profile').disabled=false;root.querySelector('.pf-tabs').inert=false;
  el('loading').hidden=true;
