@@ -552,7 +552,7 @@ function calculatePredicted({age,height,sex}){
   return months>0?months+' мес.':'меньше месяца';
  }
  function renderPatientHeader(){
-  el('profile').replaceChildren(...Object.entries(profiles).map(([id,p])=>new Option(patientName(id,p)+' · '+patientAge(p.birth),id)));
+  el('profile').replaceChildren(...Object.entries(profiles).map(([id,p])=>new Option(patientName(id,p)+(p.birth?', '+new Date(p.birth+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).replace(/\s*г\.$/u,''):''),id)));
   el('profile').value=state.profile;
   for(const id of ['profile','edit-profile','patients'])el(id).disabled=!storageReady;
  }
