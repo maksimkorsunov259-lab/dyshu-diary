@@ -200,12 +200,12 @@ function calculatePredicted({age,height,sex}){
  function selected(){return records().filter(r=>r.date>=day(state.days-1)&&r.date<=ending).sort((a,b)=>a.date.localeCompare(b.date)||a.slot.localeCompare(b.slot));}
  function config(date=ending){return histories[state.profile].filter(c=>c.from<=date).at(-1)||{...initialConfig(),from:date};}
  function base(c){return c.basis==='predicted'?(c.predicted?.ok?c.predicted.value:null):c[c.basis];}
- function basisLabel(c){return c.basis==='predicted'?'должного ПСВ по таблице':c.basis==='target'?'целевого ПСВ, одобренного врачом':'личного лучшего из прежнего назначения';}
+ function basisLabel(c){return c.basis==='predicted'?'должной ПСВ по таблице':c.basis==='target'?'целевой ПСВ, одобренной врачом':'личной лучшей ПСВ из прежнего назначения';}
  function diaryBest(rows){
   return rows.reduce((best,r)=>!best||r.pef>best.pef||r.pef===best.pef&&(r.date+r.slot)<(best.date+best.slot)?r:best,null);
  }
- function observedText(best=diaryBest(records())){return `Лучший ПСВ в дневнике: ${best?best.pef+' л/мин':'нет измерений'}`;}
- function targetText(c){return `Целевой ПСВ, одобренный врачом: ${c.target?c.target+' л/мин':'не задан'}`;}
+ function observedText(best=diaryBest(records())){return `Лучшая ПСВ в дневнике: ${best?best.pef+' л/мин':'нет измерений'}`;}
+ function targetText(c){return `Целевая ПСВ, одобренная врачом: ${c.target?c.target+' л/мин':'не задана'}`;}
  function addDays(date,days){return new Date(Date.parse(date+'T12:00:00Z')+days*86400000).toISOString().slice(0,10);}
  function referenceReview(){
   const now=today(),history=histories[state.profile];
@@ -233,7 +233,7 @@ function calculatePredicted({age,height,sex}){
    :`После двух недель наблюдения максимум ${review.best.pef} л/мин выше цели ${review.current.target} л/мин. Измерение: ${shortDate(review.best.date)}, ${review.best.slot==='am'?'утро':'вечер'}, ${contexts[review.best.context].toLowerCase()}. Попытки: ${review.best.attempts.join(' / ')} л/мин. Согласуйте с врачом, получен ли этот результат при хорошем контроле астмы и правильном измерении. До подтверждения зоны не изменятся.`;
  }
  function number(v){return Number(v.toFixed(2)).toLocaleString('ru-RU');}
- function predictedText(p){return p?.ok?`Должный ПСВ: ${p.value} л/мин (${p.interpolated?'расчётное значение':'табличное значение'})`:'Должный ПСВ не рассчитан';}
+ function predictedText(p){return p?.ok?`Должная ПСВ: ${p.value} л/мин (${p.interpolated?'расчётное значение':'табличное значение'})`:'Должная ПСВ не рассчитана';}
  function renderPrediction(container,p){
   container.replaceChildren(text('p',predictedText(p)));
   const details=document.createElement('details');
@@ -379,8 +379,8 @@ function calculatePredicted({age,height,sex}){
  function renderReport(data,complete){
   renderControlReport();
   const current=config();renderPrediction(el('report-reference'),current.predicted);
-  el('report-reference').append(text('p',observedText(diaryBest(data))+' (за период отчёта)','pf-sub'),text('p',targetText(current)+(current.targetMode==='table'?' (принят из таблицы)':''),'pf-sub'));
-  if(current.confirmed&&current.confirmed!==current.target)el('report-reference').append(text('p',`Прежний подтверждённый личный лучший: ${current.confirmed} л/мин`,'pf-sub'));
+  el('report-reference').append(text('p',observedText(diaryBest(data))+' (за период отчёта)','pf-sub'),text('p',targetText(current)+(current.targetMode==='table'?' (определена по таблице)':''),'pf-sub'));
+  if(current.confirmed&&current.confirmed!==current.target)el('report-reference').append(text('p',`Прежняя личная лучшая ПСВ, подтверждённая врачом: ${current.confirmed} л/мин`,'pf-sub'));
   if(base(current))el('report-reference').append(text('p',`Основа зон на конец периода: ${base(current)} л/мин, с ${shortDate(current.from)}.`,'pf-sub'));
   const all=sources(),meds=administrations(),unique=rows=>new Set(rows.map(r=>r.date)).size;
   const symptomsKnown=all.filter(r=>r.symptom&&r.symptom!=='unknown'||r.night===true);
@@ -408,7 +408,7 @@ function calculatePredicted({age,height,sex}){
   const qualityRows=data.filter(r=>Array.isArray(r.attempts)&&attemptSpread(r.attempts)>40);
   if(qualityRows.length)summary.append(text('p','Расхождение двух лучших попыток >40 л/мин: '+qualityRows.map(r=>shortDate(r.date)+' '+(r.slot==='am'?'утро':'вечер')+' ('+attemptSpread(r.attempts)+' л/мин)').join('; ')+'. Проверьте технику вместе с врачом.','pf-sub'));
   const method=el('report-method');method.replaceChildren(text('p','Полнота ПСВ рассчитана для расписания: утром и вечером каждый день. Повторные отметки симптомов и ночных пробуждений в одну дату учитываются как один день / одна ночь.','pf-sub'));
-  for(const h of histories[state.profile].filter((h,i,a)=>h.from<=ending&&(!a[i+1]||a[i+1].from>day(state.days-1))))method.append(text('p',`Настройки с ${shortDate(h.from)}: 100% = ${base(h)} л/мин (${basisLabel(h)}); зелёная ≥${h.green}%, красная <${h.red}%. Возраст ${h.age??'—'}, рост ${h.height??'—'} см. ${publicReference(h.source)}. ${predictedText(h.predicted)}${h.predicted?.ok?', '+publicReference(h.predicted.table):''}`,'pf-sub'));
+  for(const h of histories[state.profile].filter((h,i,a)=>h.from<=ending&&(!a[i+1]||a[i+1].from>day(state.days-1))))method.append(text('p',`Настройки с ${shortDate(h.from)}: 100% от ${basisLabel(h)} = ${base(h)} л/мин; зелёная ≥${h.green}%, красная <${h.red}%. Возраст ${h.age??'—'}, рост ${h.height??'—'} см. ${publicReference(h.source)}. ${predictedText(h.predicted)}${h.predicted?.ok?', '+publicReference(h.predicted.table):''}`,'pf-sub'));
   method.append(text('p','Вариабельность ПСВ пока не рассчитывается: отдельный показатель добавим после согласования протокола сопоставимых измерений.','pf-sub'));
  }
  function openGuide(button){
@@ -596,7 +596,7 @@ function calculatePredicted({age,height,sex}){
   const review=referenceReview(),id=state.profile;
   if(!review?.best)return;
   const {best,from,current,confirmedOn}=review;
-  if(!confirm(`Врач подтвердил ${best.pef} л/мин как личную лучшую ПСВ? Это станет новым целевым ПСВ вместо ${current.target} л/мин с ${shortDate(from)}. Границы для прежних измерений не изменятся.`))return;
+  if(!confirm(`Врач подтвердил ${best.pef} л/мин как личную лучшую ПСВ? С ${shortDate(from)} целевая ПСВ составит ${best.pef} л/мин вместо ${current.target} л/мин. Границы для прежних измерений не изменятся.`))return;
   dataBusy=true;root.inert=true;
   try{
    await saveQueue;
@@ -613,7 +613,7 @@ function calculatePredicted({age,height,sex}){
  });
  ['confirmed','target','basis','green','red','age','height','sex','target-mode','effective','smart-enabled'].forEach(id=>el(id).addEventListener('input',previewSettings));
  el('settings-save').addEventListener('click',()=>{
-  const c=readSettings();if(!['target','predicted'].includes(c.basis)){el('settings-error').textContent='Выберите новую основу зон: целевой ПСВ врача или должный ПСВ по таблице. До сохранения действуют прежние границы.';return;}if(c.smartEnabled&&!c.smartProduct){el('settings-error').textContent='Выберите назначенный препарат SMART и дозировку.';return;}const name=el('patient-name').value.trim(),birth=el('birth').value;if(!name||birth&&(!validDate(birth)||ageAt(birth,today())>120||birth>c.from)){el('settings-error').textContent='Укажите имя или псевдоним и корректную дату рождения (не позже даты назначения).';return;}if(!validBaseline(c)){el('settings-error').textContent='Укажите название назначенного препарата базисной терапии или измените статус назначения.';return;}if(!validSettings(c)){el('settings-error').textContent=(c.targetMode==='table'||c.basis==='predicted')&&!c.predicted.ok?c.predicted.reason:'Проверьте длительность (1–365 дней или пусто), ПСВ (целое число 1–9999), возраст (0–120), рост (до 250 см), дату и границы зон: 0 < красная < зелёная ≤ 100%.';return;}
+  const c=readSettings();if(!['target','predicted'].includes(c.basis)){el('settings-error').textContent='Выберите новую основу зон: целевую ПСВ, одобренную врачом, или должную ПСВ по таблице. До сохранения действуют прежние границы.';return;}if(c.smartEnabled&&!c.smartProduct){el('settings-error').textContent='Выберите назначенный препарат SMART и дозировку.';return;}const name=el('patient-name').value.trim(),birth=el('birth').value;if(!name||birth&&(!validDate(birth)||ageAt(birth,today())>120||birth>c.from)){el('settings-error').textContent='Укажите имя или псевдоним и корректную дату рождения (не позже даты назначения).';return;}if(!validBaseline(c)){el('settings-error').textContent='Укажите название назначенного препарата базисной терапии или измените статус назначения.';return;}if(!validSettings(c)){el('settings-error').textContent=(c.targetMode==='table'||c.basis==='predicted')&&!c.predicted.ok?c.predicted.reason:'Проверьте длительность (1–365 дней или пусто), ПСВ (целое число 1–9999), возраст (0–120), рост (до 250 см), дату и границы зон: 0 < красная < зелёная ≤ 100%.';return;}
   profiles[state.profile]={label:name.slice(0,80),birth};
   histories[state.profile]=[...histories[state.profile].filter(h=>h.from!==c.from),c].sort((a,b)=>a.from.localeCompare(b.from));
   el('status').textContent=`Настройки профиля применены с ${shortDate(c.from)}. Измерения до этой даты используют прежние границы.`;show('graph');
