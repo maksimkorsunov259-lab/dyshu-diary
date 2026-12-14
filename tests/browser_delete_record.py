@@ -12,6 +12,14 @@ with sync_playwright() as pw:
  p.locator('#pf-add').click();p.locator('#pf-slot').select_option('am')
  for i,v in enumerate([300,310,305],1):p.locator('#pf-a'+str(i)).fill(str(v))
  p.locator('#pf-save').click();expect(p.locator('#pf-graph-panel')).to_be_visible();p.evaluate('DyshuUpdate.prepare()')
+ cells=p.locator('#pf-week [data-day]')
+ assert cells.count()==7 and cells.last.get_attribute('data-status')=='recorded'
+ cells.nth(5).click()
+ expect(p.locator('#pf-timeline-date')).to_have_value(cells.nth(5).get_attribute('data-day'))
+ expect(cells.nth(5)).to_have_attribute('data-status','empty')
+ # Choosing a date must preserve its status colour. Only the border changes.
+ assert cells.nth(5).evaluate('e=>getComputedStyle(e).backgroundColor===getComputedStyle(e.previousElementSibling).backgroundColor && getComputedStyle(e).borderColor!==getComputedStyle(e.previousElementSibling).borderColor')
+ cells.last.click()
  base=p.evaluate('DiaryStore.read()');record=base['records']['adult'][0];record.update(symptom='cough',symptoms=['cough'],note='Тестовая утренняя запись')
  evening=copy.deepcopy(record);evening.update(slot='pm',pef=410,attempts=[400,410,405],note='Вечерняя запись')
  base['records']['adult'].append(evening);base['records']['child']=[copy.deepcopy(record)]

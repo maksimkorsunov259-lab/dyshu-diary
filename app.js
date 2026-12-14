@@ -163,6 +163,7 @@ function calculatePredicted({age,height,sex}){
  const initialConfig=()=>{const c={from:today(),monitorDays:null,baseline:{status:'unknown',name:'',strength:'',schedule:''},confirmed:null,target:null,basis:'target',green:80,red:50,age:null,height:null,sex:'',targetMode:'manual',source:'',smartEnabled:false,smartName:'budesonide',smartProduct:''};c.predicted=calculatePredicted(c);return c;};
  const histories={adult:[],child:[]};
  let draftMeds={};
+ let weekOffset=0;
  const day=i=>new Date(Date.parse(ending+'T12:00:00Z')-i*86400000).toISOString().slice(0,10);
  const shortDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
  let state={version:1,profile:'adult',screen:'graph',days:7,records:{adult:[],child:[]}};
@@ -326,11 +327,21 @@ function calculatePredicted({age,height,sex}){
    const item=text('div','','pf-record');item.append(text('strong',`${shortDate(r.date)} ${r.time} (отдельное событие)`));
    for(const t of timelineItems().filter(t=>t.source==='event'&&t.sourceId===r.id))item.append(text('p',`${t.label}${t.detail?', '+t.detail:''}`,'pf-sub'));el('records').append(item);
   }
+  if (!el('records').childElementCount) el('records').append(text('p','За выбранный период записей нет.','pf-sub'));
   renderTimeline();
   draw();
  }
  function renderTimeline(){
   if(focusDate<day(state.days-1)||focusDate>ending)focusDate=ending;
+  const periodDates = Array.from({length: state.days}, (_, i) => day(i));
+  const focusIndex = periodDates.indexOf(focusDate);
+  if (focusIndex < weekOffset || focusIndex >= weekOffset + 7 || weekOffset + 7 > state.days) {
+   weekOffset = Math.min(state.days - 7, Math.floor(focusIndex / 7) * 7);
+  }
+  const dates = periodDates.slice(weekOffset, weekOffset + 7).reverse();
+  const recorded = new Set([...records(), ...events()].map(row => row.date));
+  const weekTitle = dates[6] === today() ? 'Последние 7 дней' : 'Неделя по ' + shortDate(dates[6]);
+  el('week').innerHTML = FamilyCalendar.recordWeek(dates, recorded, focusDate, weekTitle);
   el('timeline-date').min=day(state.days-1);el('timeline-date').value=focusDate;
   el('prev-day').disabled=focusDate===day(state.days-1);el('next-day').disabled=focusDate===ending;
   const items=timelineItems().filter(t=>t.date===focusDate);el('timeline').replaceChildren();
@@ -461,6 +472,22 @@ function calculatePredicted({age,height,sex}){
  root.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{entryMode=b.dataset.mode;editingEventId=null;el('status').textContent='';loadEntry();}));
  el('add-event').addEventListener('click',()=>newEvent(focusDate));
  el('new-event').addEventListener('click',()=>newEvent(el('date').value));
+ el('week').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.hasAttribute('data-week-records')) {
+   show('report');
+   const details = el('records').closest('details');
+   details.open = true;
+   details.querySelector('summary').focus();
+   details.scrollIntoView({block:'center'});
+   return;
+  }
+  focusDate = button.dataset.day;
+  renderTimeline();
+  draw();
+  el('week').querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+ });
  el('timeline-date').addEventListener('change',()=>{if(el('timeline-date').value>=day(state.days-1)&&el('timeline-date').value<=ending)focusDate=el('timeline-date').value;renderTimeline();draw();});
  for(const [id,delta]of [['prev-day',-1],['next-day',1]])el(id).addEventListener('click',()=>{focusDate=new Date(Date.parse(focusDate+'T12:00:00Z')+delta*86400000).toISOString().slice(0,10);renderTimeline();draw();});
  function baselineValue(c){return c.baseline||{status:'unknown',name:'',strength:'',schedule:''};}
@@ -595,6 +622,9 @@ function calculatePredicted({age,height,sex}){
  root.querySelectorAll('[data-days]').forEach(b=>b.addEventListener('click',()=>{state.days=+b.dataset.days;render();persist();}));
  el('add').addEventListener('click',()=>{entryMode='pef';editingEventId=null;el('date').value=today();el('slot').value=new Date().getHours()<12?'am':'pm';show('entry');});
  function patientName(id,p){
+  const empty=!p.birth&&!state.records[id]?.length&&!eventsByProfile[id]?.length&&!assessments[id]?.length&&!histories[id]?.length;
+  if(empty&&id==='adult'&&p.label==='Мой дневник')return 'Новый пациент';
+  if(empty&&id==='child'&&p.label==='Дневник ребёнка')return profiles.adult?'Новый пациент (ребёнок)':'Новый пациент';
   if(id==='adult'&&p.label==='Мой дневник')return 'Профиль 1 (имя не указано)';
   if(id==='child'&&p.label==='Дневник ребёнка')return 'Профиль 2 (имя не указано)';
   return p.label;

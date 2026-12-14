@@ -17,7 +17,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
         expect(p.locator('#pf-guide-panel')).to_be_visible()
         for id in ['profile', 'edit-profile', 'patients']:
             expect(p.locator('#pf-'+id)).to_be_enabled()
-    guide(); p.locator('#pf-patients').click(); expect(p.locator('#pf-patients-panel')).to_be_visible()
+    guide(); p.locator('#pf-patients').click(); expect(p.locator('dialog.family-patients-dialog')).to_be_visible()
     flush(); p.locator('[data-patient=child]').click(); expect(p.locator('#pf-profile')).to_have_value('child')
     guide(); p.locator('#pf-edit-profile').click(); expect(p.locator('#pf-settings-panel')).to_be_visible()
     p.locator('#pf-patient-name').fill('Черновик ребёнка'); guide()
@@ -26,7 +26,9 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     guide(); p.locator('#pf-profile').select_option('adult')
     assert prompts == ['confirm']; expect(p.locator('#pf-guide-panel')).to_be_visible()
     expect(p.locator('#pf-profile')).to_have_value('child')
-    p.locator('#pf-patients').click(); assert prompts == ['confirm','confirm']
+    p.locator('#pf-patients').click(); assert prompts == ['confirm']
+    p.locator('[data-patient=adult]').click(); assert prompts == ['confirm','confirm']
+    p.locator('.family-patients-head .family-patients-back').click()
     expect(p.locator('#pf-guide-panel')).to_be_visible()
     p.locator('#pf-guide-back').click(); expect(p.locator('#pf-patient-name')).to_have_value('Черновик ребёнка')
     guide(); accept[0] = True; p.locator('#pf-profile').select_option('adult')
@@ -38,7 +40,7 @@ with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
     guide(); p.locator('#pf-profile').select_option('child'); expect(p.locator('#pf-profile')).to_have_value('child'); flush()
     stored = p.evaluate('DiaryStore.read()'); assert stored['records']==saved['records']; assert stored['records']['child']==[]
     assert stored['profiles']['child']['label']!='Черновик ребёнка'
-    guide(); p.locator('#pf-patients').click(); expect(p.locator('#pf-patients-panel')).to_be_visible()
+    guide(); p.locator('#pf-patients').click(); expect(p.locator('dialog.family-patients-dialog')).to_be_visible()
     assert not errors, errors
     c.close()
 print('PASS: guide patient controls, profile draft return, cancelled/confirmed switches, and patient data isolation.')
