@@ -21,12 +21,13 @@ with sync_playwright() as p:
  birth=t.evaluate("()=>String(new Date().getFullYear()-10)+'-01-01'")
  dlg.locator('input[name=dob]').fill(birth)
  dlg.get_by_role('button',name='Создать профиль').click()
- expect(t.locator('#pf-profile')).to_contain_text('Вымышленный пациент, 1 января '+birth[:4])
+ expect(t.locator('#pf-profile')).to_contain_text('Вымышленный пациент, 1 января '+birth[:4]+' г.')
  assert '·' not in t.locator('#pf-profile').inner_text()
  expect(t.locator('#pf-profile option[value=adult]')).to_have_text('Профиль 1 (имя не указано)')
  expect(t.locator('#pf-profile')).to_have_value('adult')
  expect(dlg).to_be_visible()
  new_row=dlg.locator('article').filter(has=t.get_by_role('heading',name='Вымышленный пациент'))
+ expect(new_row).to_contain_text('Дата рождения: 1 января '+birth[:4]+' г.')
  accept[0]=True;new_row.get_by_role('button',name='Удалить профиль').click();expect(new_row).to_have_count(0)
  accept[0]=False
 

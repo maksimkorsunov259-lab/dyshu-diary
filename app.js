@@ -636,12 +636,12 @@ function calculatePredicted({age,height,sex}){
   return months>0?months+' мес.':'меньше месяца';
  }
  function renderPatientHeader(){
-  el('profile').replaceChildren(...Object.entries(profiles).map(([id,p])=>new Option(patientName(id,p)+(p.birth?', '+new Date(p.birth+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).replace(/\s*г\.$/u,''):''),id)));
+  el('profile').replaceChildren(...Object.entries(profiles).map(([id,p])=>new Option(patientName(id,p)+(p.birth?', '+FamilyCalendar.birthDate(p.birth):''),id)));
   el('profile').value=state.profile;
   for(const id of ['profile','edit-profile','patients'])el(id).disabled=!storageReady;
  }
  const patientsModal=FamilyPatients.create({accent:'#0d719d',addMode:'inline',
-  getPatients:()=>Object.entries(profiles).map(([id,p])=>({id,name:patientName(id,p),details:[patientAge(p.birth),`Измерений: ${state.records[id].length}; событий: ${eventsByProfile[id].length}`],active:id===state.profile})),
+  getPatients:()=>Object.entries(profiles).map(([id,p])=>({id,name:patientName(id,p),details:[p.birth?'Дата рождения: '+FamilyCalendar.birthDate(p.birth)+', '+patientAge(p.birth):patientAge(p.birth),`Измерений: ${state.records[id].length}; событий: ${eventsByProfile[id].length}`],active:id===state.profile})),
   onChoose:id=>chooseInPatients(id,false),onEdit:id=>chooseInPatients(id,true),onDelete:id=>deletePatient(id,null),onAdd:addNewPatient
  });
  function chooseInPatients(id,edit){
@@ -929,7 +929,7 @@ function calculatePredicted({age,height,sex}){
   if(!Object.hasOwn(profiles,state.profile))state.profile=Object.keys(profiles)[0];assessmentSerial=0;for(const rows of Object.values(assessments))for(const item of rows)assessmentSerial=Math.max(assessmentSerial,item.sequence);
  }
  let dataOrigin='settings',dataBusy=false;
- function renderData(){FamilyData.refresh(Object.keys(profiles).length,profiles[state.profile].label,Object.entries(profiles).map(([id,p])=>({id,label:p.label+(p.birth?', '+shortDate(p.birth):'')})),state.profile);FamilyData.syncStorage?.();el('delete-patient').disabled=!storageReady||failedWrite;}
+ function renderData(){FamilyData.refresh(Object.keys(profiles).length,profiles[state.profile].label,Object.entries(profiles).map(([id,p])=>({id,label:p.label+(p.birth?', '+FamilyCalendar.birthDate(p.birth):'')})),state.profile);FamilyData.syncStorage?.();el('delete-patient').disabled=!storageReady||failedWrite;}
  function openData(beforeOpen=()=>{}){
   const origin=guideOpen?'guide':state.screen;
   if(storageReady&&!allowPatientNavigation())return;
