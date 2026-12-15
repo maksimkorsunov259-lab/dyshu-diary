@@ -291,8 +291,8 @@ function calculatePredicted({age,height,sex}){
   }
  }
  function renderTabs(){const active=guideOpen?'guide':({entry:'graph',control:'report',patients:'settings',data:'settings'})[state.screen]||state.screen;root.querySelectorAll('.pf-tabs [data-screen]').forEach(button=>{const selected=button.dataset.screen===active;button.setAttribute('aria-pressed',String(selected));if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});}
- function paintScreen(screen){state.screen=screen;render();if(screen==='entry')loadEntry();if(screen==='settings')loadSettings();if(screen==='control')loadControl();}
- function show(screen){paintScreen(screen);persist();}
+ // Screens, date ranges and the selected patient are transient. Only changes to snapshot() require a write.
+ function show(screen){state.screen=screen;render();if(screen==='entry')loadEntry();if(screen==='settings')loadSettings();if(screen==='control')loadControl();}
  function render(){
   root.querySelector("[data-family-empty]").hidden=!storageReady||!!((state.records[state.profile]||[]).length+(eventsByProfile[state.profile]||[]).length+(assessments[state.profile]||[]).length);
   if(guideOpen)closeGuide();
@@ -412,12 +412,14 @@ function calculatePredicted({age,height,sex}){
  }
  function openGuide(button){
   if(guideOpen){window.scrollTo({top:0,behavior:'instant'});return;}
-  guideOrigin=button;guidePosition={x:window.scrollX,y:window.scrollY};guideOpen=true;guideDismissed[state.profile]=true;el('guide-invitation').hidden=true;
+  guideOrigin=button;guidePosition={x:window.scrollX,y:window.scrollY};guideOpen=true;
+  if(!guideDismissed[state.profile]){guideDismissed[state.profile]=true;persist();}
+  el('guide-invitation').hidden=true;
   const days=config(state.screen==='entry'?(el('date').value||ending):ending).monitorDays;
   el('guide-duration').textContent=days?'Назначенная длительность наблюдения: '+days+' дн.':'Срок наблюдения уточните у врача.';
   const destination=({graph:'Дневник',entry:'Запись',settings:'Профиль',report:'Отчёт для врача',patients:'Пациенты',control:'Опросник',data:'Данные и установка'})[state.screen]||'Дневник';
   el('guide-back').textContent='← '+destination;el('guide-done').textContent='← '+destination;
-  el(state.screen+'-panel').hidden=true;el('guide-panel').hidden=false;renderTabs();renderPatientHeader();persist();window.scrollTo({top:0,behavior:'instant'});el('guide-back').focus({preventScroll:true});
+  el(state.screen+'-panel').hidden=true;el('guide-panel').hidden=false;renderTabs();renderPatientHeader();window.scrollTo({top:0,behavior:'instant'});el('guide-back').focus({preventScroll:true});
  }
  function closeGuide(){
   if(!guideOpen)return;guideOpen=false;el('guide-panel').hidden=true;el(state.screen+'-panel').hidden=false;renderTabs();renderPatientHeader();
@@ -615,10 +617,11 @@ function calculatePredicted({age,height,sex}){
   const c=readSettings();if(!['target','predicted'].includes(c.basis)){el('settings-error').textContent='Выберите новую основу зон: целевую ПСВ, одобренную врачом, или должную ПСВ по таблице. До сохранения действуют прежние границы.';return;}if(c.smartEnabled&&!c.smartProduct){el('settings-error').textContent='Выберите назначенный препарат SMART и дозировку.';return;}const name=el('patient-name').value.trim(),birth=el('birth').value;if(!name||birth&&(!validDate(birth)||ageAt(birth,today())>120||birth>c.from)){el('settings-error').textContent='Укажите имя или псевдоним и корректную дату рождения (не позже даты назначения).';return;}if(!validBaseline(c)){el('settings-error').textContent='Укажите название назначенного препарата базисной терапии или измените статус назначения.';return;}if(!validSettings(c)){el('settings-error').textContent=(c.targetMode==='table'||c.basis==='predicted')&&!c.predicted.ok?c.predicted.reason:'Проверьте длительность (1–365 дней или пусто), ПСВ (целое число 1–9999), возраст (0–120), рост (до 250 см), дату и границы зон: 0 < красная < зелёная ≤ 100%.';return;}
   profiles[state.profile]={label:name.slice(0,80),birth};
   histories[state.profile]=[...histories[state.profile].filter(h=>h.from!==c.from),c].sort((a,b)=>a.from.localeCompare(b.from));
+  patientDraftDirty=false;persist();
   el('status').textContent=`Настройки профиля применены с ${shortDate(c.from)}. Измерения до этой даты используют прежние границы.`;show('graph');
  });
  root.querySelectorAll('.pf-tabs [data-screen]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.screen;if(next==='guide'){openGuide(b);return;}if(next===state.screen){if(guideOpen)closeGuide();window.scrollTo({top:0,behavior:'instant'});return;}if(!allowPatientNavigation())return;if(guideOpen)closeGuide();el('status').textContent='';show(next);window.scrollTo({top:0,behavior:'instant'});}));
- root.querySelectorAll('[data-days]').forEach(b=>b.addEventListener('click',()=>{state.days=+b.dataset.days;render();persist();}));
+ root.querySelectorAll('[data-days]').forEach(b=>b.addEventListener('click',()=>{state.days=+b.dataset.days;render();}));
  el('add').addEventListener('click',()=>{entryMode='pef';editingEventId=null;el('date').value=today();el('slot').value=new Date().getHours()<12?'am':'pm';show('entry');});
  function patientName(id,p){
   const empty=!p.birth&&!state.records[id]?.length&&!eventsByProfile[id]?.length&&!assessments[id]?.length&&!histories[id]?.length;
@@ -701,7 +704,8 @@ function calculatePredicted({age,height,sex}){
    if(index>=0)events()[index]=record;else events().push(record);
    editingEventId=id;ending=date;focusDate=date;state.days=Math.max(state.days,date>=day(6)?7:date>=day(13)?14:30);
    el('status').textContent=`Событие ${shortDate(date)} в ${time} сохранено без измерения ПСВ.`;
-   patientDraftDirty=false;if(record.symptom==='severe'){render();el('new-event').hidden=false;el('save').textContent='Сохранить изменения в дневнике';feedback();persist();}else show('graph');
+   patientDraftDirty=false;persist();
+   if(record.symptom==='severe'){render();el('new-event').hidden=false;el('save').textContent='Сохранить изменения в дневнике';feedback();}else show('graph');
    return;
   }
   const record={...common,slot,attempts,pef:Math.max(...attempts),attemptSpread:attemptSpread(attempts),context:el('context').value};
@@ -709,7 +713,8 @@ function calculatePredicted({age,height,sex}){
   if(index>=0)records()[index]=record;else records().push(record);
   ending=date;focusDate=date;state.days=Math.max(state.days,Math.ceil((Date.parse(ending)-Date.parse(date))/86400000)+1<=7?7:date>=day(13)?14:30);
   el('status').textContent=`${shortDate(date)}, ${slot==='am'?'утро':'вечер'} — ${record.pef} л/мин сохранено.`;
-  patientDraftDirty=false;if(record.symptom==='severe'||zone(record.pef,config(date))==='red'){state.screen='entry';render();feedback();persist();}else show('graph');
+  patientDraftDirty=false;persist();
+  if(record.symptom==='severe'||zone(record.pef,config(date))==='red'){state.screen='entry';render();feedback();}else show('graph');
  });
  function readControl(){
   const id=el('control-type').value;
@@ -811,6 +816,7 @@ function calculatePredicted({age,height,sex}){
   assessmentId=previous?.id||crypto.randomUUID();
   const saved={...r,id:assessmentId,sequence,score,version:controlContent[r.instrument]?.version||s.version,respondent:s.respondent,period:s.period,source:controlContent[r.instrument]?.source||'TRACK, оригинальный бланк AstraZeneca / American Lung Association',sourceUrl:controlUrl(r.instrument),mode:controlContent[r.instrument]?'Ответы внутри приложения':'Перенос баллов врачом',translationNotice:controlContent[r.instrument]?.translationNotice||null,responseDetails:controlContent[r.instrument]?.questions.map((q,i)=>({question:q.question,answer:q.options.find(o=>o.score===r.answers[i]).label,score:r.answers[i]}))||null,interpretation:controlInterpretation(r.instrument,score,r.reliever)};
   assessments[state.profile]=[...assessments[state.profile].filter(a=>a.id!==assessmentId),saved];
+  patientDraftDirty=false;persist();
   ending=r.date;el('status').textContent='Результат добавлен в отчёт.';show('report');
  });
 
@@ -965,7 +971,7 @@ function calculatePredicted({age,height,sex}){
    for(const key of ['profiles','histories','records','events','assessments','guideDismissed','reminders'])delete next[key][id];
    if(!Object.keys(next.profiles).length){next.profiles.adult={label:'Новый пациент',birth:''};for(const key of ['histories','records','events','assessments'])next[key].adult=[];next.guideDismissed.adult=false;next.reminders.adult=defaultReminders().adult;}
    await DiaryStore.write(next);applySnapshot(next);
-   if(activeRemoved){patientDraftDirty=false;editingEventId=null;assessmentId=null;draftMeds={};entryMode='pef';focusDate=ending;paintScreen(returnScreen||'graph');}
+   if(activeRemoved){patientDraftDirty=false;editingEventId=null;assessmentId=null;draftMeds={};entryMode='pef';focusDate=ending;show(returnScreen||'graph');}
    else{renderPatientHeader();if(state.screen==='data')renderData();}
    message.textContent='Дневник пациента удалён.';return true;
   }catch(e){if(!returnScreen)throw e;message.textContent='Удаление не выполнено: '+e.message;return false;}
