@@ -79,7 +79,6 @@ const controlContent={
 // CONTROL_CONTENT_END
  const assessments={adult:[],child:[]};
  let assessmentId=null,assessmentSerial=0;
- const controlSource='Клинические рекомендации РФ «Бронхиальная астма», 2024';
  const controlUrl=id=>controlContent[id]?.url||'https://www.lung.org/getmedia/e1e8cd0e-4113-4aec-baaa-2b322266ca47/track#page=2';
  const profiles={adult:{label:'Мой дневник',birth:''},child:{label:'Дневник ребёнка',birth:''}};
  const symptoms={unknown:'Самочувствие не отмечено',none:'Жалоб нет',cough:'Кашель',wheeze:'Свистящее дыхание',breathless:'Одышка',severe:'Тяжело дышать и говорить'};
@@ -168,8 +167,8 @@ function calculatePredicted({age,height,sex}){
  const shortDate=d=>new Date(d+'T12:00:00Z').toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
  let state={version:1,profile:'adult',screen:'graph',days:7,records:{adult:[],child:[]}};
  const eventsByProfile={adult:[],child:[]};
- let entryMode='pef',editingEventId=null,focusDate=ending,eventSequence=0,attemptCount=3;
- let guideDismissed={adult:false,child:false},guideOpen=false,guideOrigin=null,guidePosition=null,patientReturn='graph',patientDraftDirty=false;
+ let entryMode='pef',editingEventId=null,focusDate=ending,attemptCount=3;
+ let guideDismissed={adult:false,child:false},guideOpen=false,guideOrigin=null,guidePosition=null,patientDraftDirty=false;
  // Storage adapter and import/export are defined below.
  function records(){return state.records[state.profile];}
  function events(){return eventsByProfile[state.profile];}

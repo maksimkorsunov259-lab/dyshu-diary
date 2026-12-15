@@ -3,7 +3,7 @@ import os, tempfile
 from playwright.sync_api import sync_playwright, expect
 URL = os.environ.get('APP_URL', 'http://127.0.0.1:8055/dyshu-diary/')
 with sync_playwright() as pw, tempfile.TemporaryDirectory() as tmp:
-    c = pw.chromium.launch_persistent_context(tmp, executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox'], viewport={'width':390,'height':844})
+    c = pw.chromium.launch_persistent_context(tmp, executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'), headless=True, args=['--no-sandbox'], viewport={'width':390,'height':844})
     p = c.new_page(); prompts = []; accept = [False]; errors = []
     p.on('pageerror', lambda e: errors.append(str(e)))
     def answer(d):
