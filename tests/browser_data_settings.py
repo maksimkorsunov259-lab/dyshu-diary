@@ -1,5 +1,5 @@
 """Shared data/install UI and real backup lifecycle on isolated synthetic diaries."""
-import os,json,tempfile
+import os,json,tempfile,time
 from pathlib import Path
 from playwright.sync_api import sync_playwright,expect
 APP=os.environ.get('APP_NAME',Path(__file__).resolve().parents[1].name)
@@ -8,7 +8,13 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox']);c=b.new_context(viewport={'width':390,'height':844});p=c.new_page();errors=[];accept=[True];named=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('dialog',lambda d:(named.append(d.message),d.accept() if accept[0] else d.dismiss()))
  p.goto(os.environ.get('APP_URL','http://127.0.0.1:8055/'+APP+'/'))
  def ready():
-  if DY:expect(p.locator('#pf-loading')).to_be_hidden();p.wait_for_function("async()=>await DyshuUpdate.prepare()")
+  if DY:
+   expect(p.locator('#pf-loading')).to_be_hidden()
+   # Wait for the resolved boolean, including IndexedDB imports/deletes outside saveQueue.
+   deadline=time.monotonic()+10
+   while not p.evaluate("DyshuUpdate.prepare()"):
+    assert time.monotonic()<deadline, p.locator('#pf-data-message').inner_text()
+    p.wait_for_timeout(25)
   elif not MO:p.wait_for_function('!loading&&!pendingWrites')
  def settings():
   ready()
@@ -108,7 +114,13 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
   assert set(migrated['reminders'])==set(legacy['profiles'])
  # Removing the active and last diary leaves a usable empty profile and preserves other patients.
  for _ in range(n):
-  active=header.input_value();p.locator('[data-family-delete-patient]').select_option(active);action('delete-patient').click();settings()
+  active=header.input_value()
+  chooser=p.locator('[data-family-delete-patient]')
+  assert active and active in chooser.locator('option').evaluate_all('(items)=>items.map(o=>o.value)')
+  chooser.select_option(active)
+  action('delete-patient').click()
+  settings()
+  expect(header).not_to_have_value(active)
  remaining=download();assert count(remaining)==1
  if DY:assert not any(remaining['records'].values())
  elif MO:assert not remaining['patients'][0]['diary']['records']
